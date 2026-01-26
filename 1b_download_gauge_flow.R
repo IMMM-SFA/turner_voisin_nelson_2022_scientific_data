@@ -1,6 +1,5 @@
 # ==============================================================================
-# Script: 1b_download_gauge_flow.R
-# Project: RectifHyd - Rectified Hydropower Generation Dataset
+# RectifHyd: 1b_download_gauge_flow.R
 # ==============================================================================
 #
 # Purpose:
@@ -28,19 +27,16 @@
 #   - Army Corps NWD Dataquery
 #   - ResOpsUS reservoir release data
 #
-# Key Processing Steps:
-#   1. Read crosswalk file to get station IDs and data sources
-#   2. For each plant, download data from appropriate source
-#   3. Cache raw data locally to avoid re-downloading
-#   4. [TODO: Describe any QC or gap-filling applied]
-#
 # Notes:
 #   - Flow files are cached; delete data/flow/raw/ to force re-download
 #   - Some sources have rate limits or data availability gaps
-#   - [TODO: Document which plants use which data sources]
-#   - [TODO: Note any manual gauge assignments]
+#   - The flow data is imputed to fill in gaps, this is generally good for representing
+#     reasonable looking seasonal cycles but will not capture exogenous effects that are
+#     not present in any other timeseries. This process takes several hours.
+#    - Diagnostic plots are output in the plots/ directory
 #
-# Authors: D. Broman (PNNL)
+#
+# Authors: D. Broman (daniel.broman@pnnl.gov)
 #          C. Bracken (cameron.bracken@pnnl.gov)
 #
 # Version History:
@@ -50,10 +46,19 @@
 #               - extended the data through 2024
 #               - code cleanup, documentation
 #               - added some caching and updated the plotting
+#               - the data source for each plant is now tracked and exported with the data
 # ==============================================================================
-source("utilities.R")
+library(conflicted)
+conflicted::conflicts_prefer(dplyr::filter)
 library(missRanger)
 library(tidyverse)
+source("utilities.R")
+
+options(
+  readr.show_progress = FALSE,
+  readr.show_col_types = FALSE,
+  pillar.width = 1000
+)
 
 # ===========================================================
 # GLOBAL SETTINGS
@@ -76,14 +81,15 @@ sta_list_proc <- sta_list_raw %>%
 
 # create processing dir
 dir.create(file.path(dir_data, "proc"), showWarnings = F)
+dir.create(file.path(dir_data, "raw"), showWarnings = F)
 
 # retrieve data from each source and save as file
 # %% usgs (updated)
 sta_list_usgsu <- sta_list_proc %>%
   dplyr::filter(
-    !is.na(USGS_ID_turbinerelease) |
-      !is.na(USGS_ID_totalrelease) |
-      !is.na(USGS_ID_update)
+    !is.na(usgs_id_turbinerelease) |
+      !is.na(usgs_id_totalrelease) |
+      !is.na(usgs_id_update)
   )
 
 for (i in 1:nrow(sta_list_usgsu)) {
@@ -92,11 +98,11 @@ for (i in 1:nrow(sta_list_usgsu)) {
 
   message(paste(
     "retrieving and processing EIA ID",
-    row_temp$EIA_ID,
+    row_temp$eia_id,
     "from USGS"
   ))
 
-  flow_fn = paste0(dir_data, row_temp$EIA_ID, "_flow.csv")
+  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
   if (file.exists(flow_fn)) {
     message("data already exists delete to re-download: ", flow_fn)
@@ -104,18 +110,18 @@ for (i in 1:nrow(sta_list_usgsu)) {
   }
 
   # %% identify type
-  if (!is.na(row_temp$USGS_ID_update)) {
-    site_no_raw <- row_temp$USGS_ID_update
+  if (!is.na(row_temp$usgs_id_update)) {
+    site_no_raw <- row_temp$usgs_id_update
     flow_cat <- "representative"
   }
 
-  if (!is.na(row_temp$USGS_ID_totalrelease)) {
-    site_no_raw <- row_temp$USGS_ID_totalrelease
+  if (!is.na(row_temp$usgs_id_totalrelease)) {
+    site_no_raw <- row_temp$usgs_id_totalrelease
     flow_cat <- "total"
   }
 
-  if (!is.na(row_temp$USGS_ID_turbinerelease)) {
-    site_no_raw <- row_temp$USGS_ID_turbinerelease
+  if (!is.na(row_temp$usgs_id_turbinerelease)) {
+    site_no_raw <- row_temp$usgs_id_turbinerelease
     flow_cat <- "turbine"
   }
 
@@ -145,7 +151,7 @@ for (i in 1:nrow(sta_list_usgsu)) {
         mutate(value = ifelse(operator == "subtract", s1 - s2, s1 + s2)) %>%
         dplyr::select(date, value) %>%
         mutate(
-          EIA_ID = row_temp$EIA_ID,
+          eia_id = row_temp$eia_id,
           source = "USGS",
           data_id = paste0(site_no_raw, ";", "00060", ";", "00003"),
           flow_cat = flow_cat
@@ -158,7 +164,7 @@ for (i in 1:nrow(sta_list_usgsu)) {
         mutate(value = ifelse(is.na(s1), s2, s1)) %>%
         dplyr::select(date, value) %>%
         mutate(
-          EIA_ID = row_temp$EIA_ID,
+          eia_id = row_temp$eia_id,
           source = "USGS",
           data_id = paste0(site_no_raw, ";", "00060", ";", "00003"),
           flow_cat = flow_cat
@@ -173,7 +179,7 @@ for (i in 1:nrow(sta_list_usgsu)) {
     dat_raw <- get_usgs(site_no, date_start, date_end)
     dat_proc <- dat_raw %>%
       mutate(
-        EIA_ID = row_temp$EIA_ID,
+        eia_id = row_temp$eia_id,
         source = "USGS",
         data_id = paste0(site_no_raw, ";", "00060", ";", "00003"),
         flow_cat = flow_cat
@@ -193,11 +199,11 @@ for (i in 1:nrow(sta_list_cdec)) {
 
   message(paste(
     "retrieving and processing EIA ID",
-    row_temp$EIA_ID,
+    row_temp$eia_id,
     "from CDEC"
   ))
 
-  flow_fn = paste0(dir_data, row_temp$EIA_ID, "_flow.csv")
+  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
   if (file.exists(flow_fn)) {
     message("data already exists delete to re-download: ", flow_fn)
@@ -205,13 +211,13 @@ for (i in 1:nrow(sta_list_cdec)) {
   }
 
   # %% identify type
-  if (!is.na(row_temp$alt_ID_totalrelease)) {
-    sta_code_raw <- row_temp$alt_ID_totalrelease
+  if (!is.na(row_temp$alt_id_totalrelease)) {
+    sta_code_raw <- row_temp$alt_id_totalrelease
     flow_cat <- "total"
   }
 
-  if (!is.na(row_temp$alt_ID_turbinerelease)) {
-    sta_code_raw <- row_temp$alt_ID_turbinerelease
+  if (!is.na(row_temp$alt_id_turbinerelease)) {
+    sta_code_raw <- row_temp$alt_id_turbinerelease
     flow_cat <- "turbine"
   }
 
@@ -230,7 +236,7 @@ for (i in 1:nrow(sta_list_cdec)) {
   )
   dat_proc <- dat_raw %>%
     mutate(
-      EIA_ID = row_temp$EIA_ID,
+      eia_id = row_temp$eia_id,
       source = "CDEC",
       data_id = paste0(sta_code, ";", sens_code, ";", "D"),
       flow_cat = flow_cat
@@ -249,11 +255,11 @@ for (i in 1:nrow(sta_list_rise)) {
 
   message(paste(
     "retrieving and processing EIA ID",
-    row_temp$EIA_ID,
+    row_temp$eia_id,
     "from RISE"
   ))
 
-  flow_fn = paste0(dir_data, row_temp$EIA_ID, "_flow.csv")
+  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
   if (file.exists(flow_fn)) {
     message("data already exists delete to re-download: ", flow_fn)
@@ -261,20 +267,20 @@ for (i in 1:nrow(sta_list_rise)) {
   }
 
   # %% identify type
-  if (!is.na(row_temp$alt_ID_totalrelease)) {
-    item_id <- row_temp$alt_ID_totalrelease
+  if (!is.na(row_temp$alt_id_totalrelease)) {
+    item_id <- row_temp$alt_id_totalrelease
     flow_cat <- "total"
   }
 
-  if (!is.na(row_temp$alt_ID_turbinerelease)) {
-    item_id <- row_temp$alt_ID_turbinerelease
+  if (!is.na(row_temp$alt_id_turbinerelease)) {
+    item_id <- row_temp$alt_id_turbinerelease
     flow_cat <- "turbine"
   }
 
   dat_raw <- get_rise(item_id, date_start, date_end)
   dat_proc <- dat_raw %>%
     mutate(
-      EIA_ID = row_temp$EIA_ID,
+      eia_id = row_temp$eia_id,
       source = "RISE",
       data_id = item_id,
       flow_cat = flow_cat
@@ -293,11 +299,11 @@ for (i in 1:nrow(sta_list_cdss)) {
 
   message(paste(
     "retrieving and processing EIA ID",
-    row_temp$EIA_ID,
+    row_temp$eia_id,
     "from CDSS"
   ))
 
-  flow_fn = paste0(dir_data, row_temp$EIA_ID, "_flow.csv")
+  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
   if (file.exists(flow_fn)) {
     message("data already exists delete to re-download: ", flow_fn)
@@ -305,20 +311,20 @@ for (i in 1:nrow(sta_list_cdss)) {
   }
 
   # %% identify type
-  if (!is.na(row_temp$alt_ID_totalrelease)) {
-    sta_abb <- row_temp$alt_ID_totalrelease
+  if (!is.na(row_temp$alt_id_totalrelease)) {
+    sta_abb <- row_temp$alt_id_totalrelease
     flow_cat <- "total"
   }
 
-  if (!is.na(row_temp$alt_ID_turbinerelease)) {
-    sta_abb <- row_temp$alt_ID_turbinerelease
+  if (!is.na(row_temp$alt_id_turbinerelease)) {
+    sta_abb <- row_temp$alt_id_turbinerelease
     flow_cat <- "turbine"
   }
 
   dat_raw <- get_cdss(sta_abb, date_start, date_end)
   dat_proc <- dat_raw %>%
     mutate(
-      EIA_ID = row_temp$EIA_ID,
+      eia_id = row_temp$eia_id,
       source = "CDSS",
       data_id = sta_abb,
       flow_cat = flow_cat
@@ -337,11 +343,11 @@ for (i in 1:nrow(sta_list_pnh)) {
 
   message(paste(
     "retrieving and processing EIA ID",
-    row_temp$EIA_ID,
+    row_temp$eia_id,
     "from Columbia-Pacific Northwest Hydromet"
   ))
 
-  flow_fn = paste0(dir_data, row_temp$EIA_ID, "_flow.csv")
+  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
   if (file.exists(flow_fn)) {
     message("data already exists delete to re-download: ", flow_fn)
@@ -349,13 +355,13 @@ for (i in 1:nrow(sta_list_pnh)) {
   }
 
   # %% identify type
-  if (!is.na(row_temp$alt_ID_totalrelease)) {
-    sta_code_raw <- row_temp$alt_ID_totalrelease
+  if (!is.na(row_temp$alt_id_totalrelease)) {
+    sta_code_raw <- row_temp$alt_id_totalrelease
     flow_cat <- "total"
   }
 
-  if (!is.na(row_temp$alt_ID_turbinerelease)) {
-    sta_code_raw <- row_temp$alt_ID_turbinerelease
+  if (!is.na(row_temp$alt_id_turbinerelease)) {
+    sta_code_raw <- row_temp$alt_id_turbinerelease
     flow_cat <- "turbine"
   }
   sta_code_proc <- unlist(str_split(sta_code_raw, "\\;"))
@@ -365,7 +371,7 @@ for (i in 1:nrow(sta_list_pnh)) {
   dat_raw <- get_pnh(sta_code, par_code, date_start, date_end)
   dat_proc <- dat_raw %>%
     mutate(
-      EIA_ID = row_temp$EIA_ID,
+      eia_id = row_temp$eia_id,
       source = "PNH",
       data_id = paste0(sta_code, ";", par_code),
       flow_cat = flow_cat
@@ -384,11 +390,11 @@ for (i in 1:nrow(sta_list_mbh)) {
 
   message(paste(
     "retrieving and processing EIA ID",
-    row_temp$EIA_ID,
+    row_temp$eia_id,
     "from Missouri Basin Hydromet"
   ))
 
-  flow_fn = paste0(dir_data, row_temp$EIA_ID, "_flow.csv")
+  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
   if (file.exists(flow_fn)) {
     message("data already exists delete to re-download: ", flow_fn)
@@ -396,13 +402,13 @@ for (i in 1:nrow(sta_list_mbh)) {
   }
 
   # %% identify type
-  if (!is.na(row_temp$alt_ID_totalrelease)) {
-    sta_code_raw <- row_temp$alt_ID_totalrelease
+  if (!is.na(row_temp$alt_id_totalrelease)) {
+    sta_code_raw <- row_temp$alt_id_totalrelease
     flow_cat <- "total"
   }
 
-  if (!is.na(row_temp$alt_ID_turbinerelease)) {
-    sta_code_raw <- row_temp$alt_ID_turbinerelease
+  if (!is.na(row_temp$alt_id_turbinerelease)) {
+    sta_code_raw <- row_temp$alt_id_turbinerelease
     flow_cat <- "turbine"
   }
   sta_code_proc <- unlist(str_split(sta_code_raw, "\\;"))
@@ -413,7 +419,7 @@ for (i in 1:nrow(sta_list_mbh)) {
   dat_raw <- get_mbh(sta_code, par_code, date_start, date_end)
   dat_proc <- dat_raw %>%
     mutate(
-      EIA_ID = row_temp$EIA_ID,
+      eia_id = row_temp$eia_id,
       source = "MBH",
       data_id = paste0(sta_code, ";", par_code),
       flow_cat = flow_cat
@@ -432,11 +438,11 @@ for (i in 1:nrow(sta_list_nwd)) {
 
   message(paste(
     "retrieving and processing EIA ID",
-    row_temp$EIA_ID,
+    row_temp$eia_id,
     "from NWD Dataquery"
   ))
 
-  flow_fn = paste0(dir_data, row_temp$EIA_ID, "_flow.csv")
+  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
   if (file.exists(flow_fn)) {
     message("data already exists delete to re-download: ", flow_fn)
@@ -444,13 +450,13 @@ for (i in 1:nrow(sta_list_nwd)) {
   }
 
   # %% identify type
-  if (!is.na(row_temp$alt_ID_totalrelease)) {
-    item_id_raw <- row_temp$alt_ID_totalrelease
+  if (!is.na(row_temp$alt_id_totalrelease)) {
+    item_id_raw <- row_temp$alt_id_totalrelease
     flow_cat <- "total"
   }
 
-  if (!is.na(row_temp$alt_ID_turbinerelease)) {
-    item_id_raw <- row_temp$alt_ID_turbinerelease
+  if (!is.na(row_temp$alt_id_turbinerelease)) {
+    item_id_raw <- row_temp$alt_id_turbinerelease
     flow_cat <- "turbine"
   }
 
@@ -464,7 +470,7 @@ for (i in 1:nrow(sta_list_nwd)) {
   dat_raw <- get_nwd(item_id, units, dur_code, date_start, date_end)
   dat_proc <- dat_raw %>%
     mutate(
-      EIA_ID = row_temp$EIA_ID,
+      eia_id = row_temp$eia_id,
       source = "NWD",
       data_id = item_id,
       flow_cat = flow_cat
@@ -483,11 +489,11 @@ for (i in 1:nrow(sta_list_ro)) {
 
   message(paste(
     "retrieving and processing EIA ID",
-    row_temp$EIA_ID,
+    row_temp$eia_id,
     "from ResOpsUS"
   ))
 
-  flow_fn = paste0(dir_data, row_temp$EIA_ID, "_flow.csv")
+  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
   if (file.exists(flow_fn)) {
     message("data already exists delete to re-download: ", flow_fn)
@@ -495,13 +501,13 @@ for (i in 1:nrow(sta_list_ro)) {
   }
 
   # %% identify type
-  if (!is.na(row_temp$alt_ID_totalrelease)) {
-    grand_id <- row_temp$alt_ID_totalrelease
+  if (!is.na(row_temp$alt_id_totalrelease)) {
+    grand_id <- row_temp$alt_id_totalrelease
     flow_cat <- "total"
   }
 
-  if (!is.na(row_temp$alt_ID_turbinerelease)) {
-    grand_id <- row_temp$alt_ID_turbinerelease
+  if (!is.na(row_temp$alt_id_turbinerelease)) {
+    grand_id <- row_temp$alt_id_turbinerelease
     flow_cat <- "turbine"
   }
   dat_raw <- read_csv(paste0(dir_resops, "ResOpsUS_", grand_id, ".csv"))
@@ -511,7 +517,7 @@ for (i in 1:nrow(sta_list_ro)) {
     mutate(value = outflow * 35.314666212661) %>% # cms to cfs conversion
     dplyr::select(date, value) %>%
     mutate(
-      EIA_ID = row_temp$EIA_ID,
+      eia_id = row_temp$eia_id,
       source = "ResOpsUS",
       data_id = grand_id,
       flow_cat = flow_cat
@@ -521,32 +527,32 @@ for (i in 1:nrow(sta_list_ro)) {
 
 # %% usgs (basins)
 sta_list_usgsb <- sta_list_raw %>%
-  dplyr::filter(update_flag == 0, !is.na(USGS_ID))
+  dplyr::filter(update_flag == 0, !is.na(usgs_id))
 
 for (i in 1:nrow(sta_list_usgsb)) {
   row_temp <- sta_list_usgsb[i, ]
 
   message(paste(
     "retrieving and processing EIA ID",
-    row_temp$EIA_ID,
+    row_temp$eia_id,
     "from USGS"
   ))
 
-  flow_fn = paste0(dir_data, row_temp$EIA_ID, "_flow.csv")
+  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
   if (file.exists(flow_fn)) {
     message("data already exists delete to re-download: ", flow_fn)
     next
   }
 
-  site_no_raw <- row_temp$USGS_ID
+  site_no_raw <- row_temp$usgs_id
   flow_cat <- "basin"
 
   site_no <- str_pad(site_no_raw, width = 8, side = "left", pad = "0")
   dat_raw <- get_usgs(site_no, date_start, date_end)
   dat_proc <- dat_raw %>%
     mutate(
-      EIA_ID = row_temp$EIA_ID,
+      eia_id = row_temp$eia_id,
       source = "USGS",
       data_id = paste0(site_no_raw, ";", "00060", ";", "00003"),
       flow_cat = flow_cat
@@ -559,13 +565,13 @@ for (i in 1:nrow(sta_list_usgsb)) {
 
 # %% read in data
 dat_flow <- tibble()
-flow_file_list <- list.files(dir_data, pattern = ".csv")
+flow_file_list <- list.files(file.path(dir_data, 'raw'), pattern = ".csv", full.names = T)
 
 dat_flow =
   flow_file_list |>
   map_dfr(
     \(flow_file) {
-      read_csv(paste0(dir_data, flow_file), show_col_types = FALSE) |>
+      read_csv(flow_file, show_col_types = FALSE) |>
         mutate(data_id = as.character(data_id))
     },
     .progress = T
@@ -574,18 +580,18 @@ dat_flow =
 # %% build spread csv
 dat_flow_sp <-
   dat_flow %>%
-  mutate(EIA_ID = paste0("EIA_", EIA_ID)) %>%
-  dplyr::select(date, EIA_ID, value) %>%
+  mutate(eia_id = paste0("EIA_", eia_id)) %>%
+  dplyr::select(date, eia_id, value) %>%
   # CB should be none or very few dupes, when I checked last
   # there was only one dupe:
   # # A tibble: 1 × 3
-  #   date       EIA_ID      n
+  #   date       eia_id      n
   #   <date>     <chr>   <int>
   # 1 2024-10-30 EIA_516     2
-  distinct(date, EIA_ID, .keep_all = T) |>
-  pivot_wider(id_cols = date, names_from = EIA_ID) |>
+  distinct(date, eia_id, .keep_all = T) |>
+  pivot_wider(id_cols = date, names_from = eia_id) |>
   missRanger()
-# spread(EIA_ID, value, -date)
+# spread(eia_id, value, -date)
 
 # %% write out spread csv
 write_csv(dat_flow_sp, paste0(dir_data, "/proc/flow_all_sp.csv"))
@@ -593,11 +599,11 @@ write_csv(dat_flow_sp, paste0(dir_data, "/proc/flow_all_sp.csv"))
 # %% write out tidy (long) csv
 dat_flow_imputed_long =
   dat_flow_sp |>
-  pivot_longer(-date, names_to = "EIA_ID") |>
-  mutate(EIA_ID = gsub("EIA_", "", EIA_ID) |> as.numeric()) |>
+  pivot_longer(-date, names_to = "eia_id") |>
+  mutate(eia_id = gsub("EIA_", "", eia_id) |> as.numeric()) |>
   right_join(
     dat_flow,
-    by = join_by(date, EIA_ID),
+    by = join_by(date, eia_id),
     suffix = c('', '_unimputed')
   ) |>
   mutate(imputed = ifelse(is.na(value_unimputed), TRUE, FALSE))
@@ -617,7 +623,7 @@ write_csv(dat_flow_meta, paste0(dir_data, "/proc/flow_metadata.csv"))
 
 multipage_pdf_timeseries_by_group_with_source(
   dat_flow_imputed_long |> rename(datetime = date),
-  'EIA_ID',
+  'eia_id',
   y_var = 'value',
   y_lab = 'Flow [cfs]',
   plot_y_step = FALSE,

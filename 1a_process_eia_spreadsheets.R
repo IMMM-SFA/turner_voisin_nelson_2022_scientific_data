@@ -1,5 +1,5 @@
 # ==============================================================================
-# 1a_process_eia_spreadsheets.R
+# RectifHyd: 1a_process_eia_spreadsheets.R
 # ==============================================================================
 #
 #   Extract and process monthly hydropower net generation data from EIA-923
@@ -9,40 +9,35 @@
 #
 # Inputs:
 #   - EIA-923 spreadsheets (data/EIA-923/) - annual generation data by plant
+#     - Unzip EIA zip files here without modification
 #   - ORNL EHA database (data/ORNL_EHAHydro_Plant_*) - plant reference data
 #
 # Outputs:
-#   - Output_1_EIA_MWh.csv - monthly generation for all EHA plants
-#
-# Key Processing Steps:
-#   1. Load EHA plant IDs to define the universe of plants
-#   2. Loop through each year's EIA spreadsheet (format varies by year)
-#   3. Extract monthly net generation and reporting frequency
-#   4. Filter for hydropower (prime mover = HY) and EHA plants
-#   5. Apply quality filters (exclude plants with sparse data, cap at nameplate)
-#   6. Output wide-format CSV with monthly columns
+#   - Output_1_EIA_MWh.csv - compiled monthly generation from EIA
+#   - Diagnostic plots are created in the plots/ directory
 #
 # Notes:
-#   - EIA reporting frequency: "M" = monthly reporter, "A" = annual reporter
-#   - Annual reporters have imputed monthly values in EIA data (statistical method)
-#   - [TODO: Add notes about specific year format quirks]
-#   - [TODO: Document any manual corrections applied]
+#   - EIA reporting frequency:
+#     - "M" = monthly reported values, "A" = annually reported values
+#     - Any monthly values not reported as M may have been imputed by EIA
 #
-# Authors: Sean Turner (sean.turner@pnnl.gov)
+# Authors: Sean Turner
 #          Cameron Bracken (cameron.bracken@pnnl.gov)
 #
 # Version History:
-#   v1.0.0 - ST - Original version (Sean Turner)
-#   v1.2.1 - CB - Oct 2023 update with EIA data through 2022 (Cameron Bracken)
+#   v1.0.0 - ST - Original version
+#   v1.2.1 - CB - Oct 2023 update with EIA data through 2022
 #   v1.3.0 - CB - May 2024 update through 2022 (2023 EIA data was incomplete, not used)
-#   v1.4.0 - CB - Jan 2026 update with EIA data through 2024 (Cameron Bracken)
+#   v1.4.0 - CB - Jan 2026 update with EIA data through 2024
 #
 # Data Sources:
 #   - EIA-923: https://www.eia.gov/electricity/data/eia923/
-#   - ORNL EHA: https://hydrosource.ornl.gov/
+#   - ORNL EHA: https://hydrosource.ornl.gov/data/datasets/eha-capacity-factor-plant-database-2005-2024/
 # ==============================================================================
 
 # %% Libraries and options
+library(conflicted)
+conflicted::conflicts_prefer(dplyr::filter)
 library(readxl)
 library(tidyverse)
 import::from(janitor, clean_names)
@@ -94,34 +89,40 @@ eia_file_patterns = list(
 output_file = "output/Output_1_EIA_MWh.csv"
 
 # %% Load HydroSource EHA data
-hydrosource_EIA =
-  read_xlsx(eha_files[[eha_version]], sheet = "Operational") |>
-  select(EHA_PtID, plant = PtName, eia_id = EIA_PtID, State, CH_MW) |>
+eha_eia =
+  read_xlsx(eha_files[[eha_version]], sheet = "Operational", .name_repair = "unique_quiet") |>
+  select(
+    eha_ptid = EHA_PtID,
+    plant = PtName,
+    eia_id = EIA_PtID,
+    state = State,
+    nameplate_mw = CH_MW
+  ) |>
   mutate(eia_id = as.integer(eia_id)) |>
   filter(!is.na(eia_id)) |>
   filter(!eia_id %in% (pick(everything()) |> filter(duplicated(eia_id)) |> pull(eia_id)))
 
-EIA_IDs_desired =
-  hydrosource_EIA[["eia_id"]] |>
+eia_ids_desired =
+  eha_eia[["eia_id"]] |>
   unique()
 
 # %% Process EIA spreadsheets by year
-EIA_hydro_netgen_and_freq =
+eia_hydro_netgen_and_freq =
   eia_years |>
   map_dfr(function(yr) {
     message(yr)
     file_name = eia_file_patterns[[as.character(yr)]]
 
     if (yr %in% 2001:2002) {
-      EIA_data =
-        read_xls(file_name, skip = 7) |>
+      eia_data =
+        read_xls(file_name, skip = 7, .name_repair = "unique_quiet") |>
         rename(eia_id = `Plant ID`) |>
         mutate(eia_id = as.integer(eia_id))
 
-      EIA_hydro =
-        EIA_data |>
+      eia_hydro =
+        eia_data |>
         filter(
-          eia_id %in% EIA_IDs_desired,
+          eia_id %in% eia_ids_desired,
           `AER Fuel Type Code` == "HYC"
         ) |>
         select(
@@ -131,11 +132,11 @@ EIA_hydro_netgen_and_freq =
         ) |>
         clean_names()
 
-      names(EIA_hydro) = names(EIA_hydro) |> substr(1, 10)
+      names(eia_hydro) = names(eia_hydro) |> substr(1, 10)
 
       return(
-        tibble(eia_id = EIA_IDs_desired) |>
-          left_join(EIA_hydro, by = "eia_id") |>
+        tibble(eia_id = eia_ids_desired) |>
+          left_join(eia_hydro, by = "eia_id") |>
           mutate(across(where(is.character), as.numeric)) |>
           mutate(
             freq = NA_character_,
@@ -145,27 +146,27 @@ EIA_hydro_netgen_and_freq =
     }
 
     if (yr %in% 2003:2007) {
-      EIA_data =
-        read_xls(file_name, skip = 7) |>
+      eia_data =
+        read_xls(file_name, skip = 7, .name_repair = "unique_quiet") |>
         rename(eia_id = `Plant ID`)
 
-      EIA_hydro =
-        EIA_data |>
+      eia_hydro =
+        eia_data |>
         select(
           eia_id,
           contains("Netgen"),
           type = contains("mover"),
           `NET GENERATION (megawatthours)`
         ) |>
-        filter(eia_id %in% EIA_IDs_desired, type == "HY") |>
+        filter(eia_id %in% eia_ids_desired, type == "HY") |>
         select(-type) |>
         clean_names()
 
-      names(EIA_hydro) = names(EIA_hydro) |> substr(1, 10)
+      names(eia_hydro) = names(eia_hydro) |> substr(1, 10)
 
       return(
-        tibble(eia_id = EIA_IDs_desired) |>
-          left_join(EIA_hydro, by = "eia_id") |>
+        tibble(eia_id = eia_ids_desired) |>
+          left_join(eia_hydro, by = "eia_id") |>
           mutate(across(where(is.character), as.numeric)) |>
           mutate(
             freq = NA_character_,
@@ -176,16 +177,16 @@ EIA_hydro_netgen_and_freq =
 
     if (yr %in% 2008:2024) {
       if (yr %in% 2008:2010) {
-        EIA_data =
-          read_xls(file_name, skip = 7) |>
+        eia_data =
+          read_xls(file_name, skip = 7, .name_repair = "unique_quiet") |>
           rename(eia_id = `Plant ID`)
 
-        EIA_rep_freq = tibble(eia_id = EIA_IDs_desired, freq = NA_character_)
+        eia_rep_freq = tibble(eia_id = eia_ids_desired, freq = NA_character_)
       }
 
       if (yr %in% 2011:2020) {
-        EIA_data =
-          read_xlsx(file_name, skip = 5, guess_max = 10e5) |>
+        eia_data =
+          read_xlsx(file_name, skip = 5, guess_max = 10e5, .name_repair = "unique_quiet") |>
           rename(eia_id = `Plant Id`)
 
         if (yr %in% c(2011, 2013)) {
@@ -201,8 +202,13 @@ EIA_hydro_netgen_and_freq =
           rf_name = "Respondent\r\nFrequency"
         }
 
-        EIA_rep_freq =
-          read_xlsx(file_name, skip = 4, sheet = "Page 6 Plant Frame") |>
+        eia_rep_freq =
+          read_xlsx(
+            file_name,
+            skip = 4,
+            sheet = "Page 6 Plant Frame",
+            .name_repair = "unique_quiet"
+          ) |>
           select(
             eia_id = one_of(id_col_name),
             freq = one_of(rf_name)
@@ -210,16 +216,21 @@ EIA_hydro_netgen_and_freq =
       }
 
       if (yr %in% 2021:2024) {
-        EIA_data =
-          read_xlsx(file_name, skip = 5, guess_max = 10e5) |>
+        eia_data =
+          read_xlsx(file_name, skip = 5, guess_max = 10e5, .name_repair = "unique_quiet") |>
           rename(eia_id = `Plant Id`)
 
         id_col_name = "Plant Id"
-        rf_name = if (yr %in% 2021:2022) "Respondent\r\nFrequency" else "Reporting\r\nFrequency"
-        skip_rows = if (yr %in% 2021:2022) 4 else 3
+        rf_name = "Respondent\r\nFrequency"
+        skip_rows = 4
 
-        EIA_rep_freq =
-          read_xlsx(file_name, skip = skip_rows, sheet = "Page 6 Plant Frame") |>
+        eia_rep_freq =
+          read_xlsx(
+            file_name,
+            skip = skip_rows,
+            sheet = "Page 6 Plant Frame",
+            .name_repair = "unique_quiet"
+          ) |>
           select(
             eia_id = one_of(id_col_name),
             freq = one_of(rf_name)
@@ -227,8 +238,8 @@ EIA_hydro_netgen_and_freq =
           distinct(eia_id, .keep_all = TRUE)
       }
 
-      EIA_hydro =
-        EIA_data |>
+      eia_hydro =
+        eia_data |>
         clean_names() |>
         select(
           eia_id,
@@ -236,24 +247,24 @@ EIA_hydro_netgen_and_freq =
           type = contains("mover"),
           net_generation_megawatthours
         ) |>
-        filter(eia_id %in% EIA_IDs_desired, type == "HY") |>
+        filter(eia_id %in% eia_ids_desired, type == "HY") |>
         select(-type)
 
-      names(EIA_hydro) = names(EIA_hydro) |> substr(1, 10)
+      names(eia_hydro) = names(eia_hydro) |> substr(1, 10)
 
       if (yr %in% 2022:2024) {
-        EIA_hydro =
-          EIA_hydro |>
+        eia_hydro =
+          eia_hydro |>
           mutate(across(where(is.character), \(x) as.numeric(gsub("^\\.", "", x)))) |>
           group_by(eia_id) |>
           summarise(across(starts_with("net"), \(x) sum(x, na.rm = TRUE)))
       }
 
       return(
-        tibble(eia_id = EIA_IDs_desired) |>
-          left_join(EIA_hydro, by = "eia_id") |>
+        tibble(eia_id = eia_ids_desired) |>
+          left_join(eia_hydro, by = "eia_id") |>
           mutate(across(where(is.character), \(x) as.numeric(gsub("^\\.", "", x)))) |>
-          left_join(EIA_rep_freq, by = "eia_id") |>
+          left_join(eia_rep_freq, by = "eia_id") |>
           mutate(year = !!yr)
       )
     }
@@ -264,19 +275,20 @@ EIA_hydro_netgen_and_freq =
 # they are mostly small plants outside of the WECC, so we'll remove them. There is probably
 # a better way to handle this. will this cause issues elsewhere?
 eha_exclude =
-  hydrosource_EIA |>
+  eha_eia |>
   count(eia_id) |>
   filter(n > 1) |>
   pull(eia_id)
 
 # %% Diagnostic: check that annual totals correspond to reported annual
 # fmt: skip
-EIA_hydro_netgen_and_freq |>
+eia_hydro_netgen_and_freq |>
   mutate(
     netgen_total = netgen_jan + netgen_feb + netgen_mar + netgen_apr +
       netgen_may + netgen_jun + netgen_jul + netgen_aug +
       netgen_sep + netgen_oct + netgen_nov + netgen_dec
   ) |>
+  filter(netgen_total>0) |> 
   ggplot(aes(net_genera, netgen_total)) +
   geom_point() +
   facet_wrap(~year) +
@@ -285,10 +297,11 @@ EIA_hydro_netgen_and_freq |>
   geom_abline(slope = 1)
 
 # %% Convert to long format and apply quality filters
+
 month_num = 1:12 |> `names<-`(tolower(month.abb))
 
 eia_long =
-  EIA_hydro_netgen_and_freq |>
+  eia_hydro_netgen_and_freq |>
   select(eia_id, year, starts_with("netgen"), -net_genera) |>
   pivot_longer(
     -c(eia_id, year),
@@ -298,15 +311,15 @@ eia_long =
   select(-blah) |>
   mutate(month = month_num[month]) |>
   mutate(value = ifelse(value < 0, NA, value)) |>
-  left_join(hydrosource_EIA, by = join_by(eia_id)) |>
+  left_join(eha_eia, by = join_by(eia_id)) |>
   mutate(
     hours_per_month = 24 *
       days_in_month(fast_strptime(paste0(year, "-", month, "-", 1), "%Y-%m-%d"))
   ) |>
-  mutate(EIA_MW = value / hours_per_month) |>
+  mutate(eia_mw = value / hours_per_month) |>
   # any month with average gen exceeding the nameplate
   # by more than 5%, set those months to NA, its around 1% of points
-  mutate(value = ifelse(EIA_MW > 1.05 * CH_MW, NA, value)) |>
+  mutate(value = ifelse(eia_mw > 1.05 * nameplate_mw, NA, value)) |>
   distinct(eia_id, year, month, .keep_all = TRUE)
 
 # %% Identify plants to exclude
@@ -341,7 +354,7 @@ eia_wide =
   group_by(eia_id, year) |>
   arrange(eia_id, year) |>
   left_join(
-    EIA_hydro_netgen_and_freq |>
+    eia_hydro_netgen_and_freq |>
       select(eia_id, year, freq, net_genera),
     by = join_by(eia_id, year)
   ) |>
@@ -354,19 +367,15 @@ eia_wide =
     )
   ) |>
   select(-net_genera) |>
-  left_join(hydrosource_EIA, by = "eia_id") |>
-  rename(
-    state = State,
-    nameplate_MW = CH_MW
-  ) |>
+  left_join(eha_eia, by = "eia_id") |>
   distinct(eia_id, year, .keep_all = TRUE) |>
   relocate(
     eia_id,
-    EHA_PtID,
+    eha_ptid,
     year,
     plant,
     state,
-    nameplate_MW,
+    nameplate_mw,
     freq,
     netgen_annual
   )
@@ -376,66 +385,70 @@ eia_wide |>
   write_csv(output_file)
 
 # %% Diagnostics
-EIA_hydro_netgen_and_freq |>
-  filter(!(eia_id == 3437 & netgen_jan == 0)) |>
-  count(year, freq) |>
-  bind_rows(tibble(
-    year = rep(2001:2011, each = 2),
-    freq = rep(c("A", "M"), 11),
-    n = 0
-  ))
+eia_hydro_netgen_and_freq |>
+  ggplot() +
+  geom_bar(aes(year, fill = freq)) +
+  labs(
+    y = 'Number of plants',
+    title = 'EIA reporting frequency by year',
+    subtitle = paste0(
+      '    A=Annual, M=Monthly, NA=Missing information\n',
+      '    AM or AM/A=Mixed Annual and Monthly for different data'
+    )
+  )
+ggsave('plots/eia_reporting_frequency.png', width = 6, height = 4)
 
 states_with_most_plants =
-  hydrosource_EIA |>
-  count(State) |>
+  eha_eia |>
+  count(state) |>
   arrange(-n) |>
-  pull(State) |>
+  pull(state) |>
   head(20)
 
 states_with_most_cap =
-  hydrosource_EIA |>
-  group_by(State) |>
-  summarise(x = sum(CH_MW, na.rm = TRUE)) |>
+  eha_eia |>
+  group_by(state) |>
+  summarise(x = sum(nameplate_mw, na.rm = TRUE)) |>
   arrange(-x) |>
-  pull(State) |>
+  pull(state) |>
   head(50)
 
 # %% Plot: plant count by reporting frequency and state
-p_plant_count =
-  EIA_hydro_netgen_and_freq |>
+
+eia_hydro_netgen_and_freq |>
   filter(year > 2013) |>
   mutate(freq = if_else(freq == "AM" | freq == "AM/A", "A", freq)) |>
-  left_join(hydrosource_EIA, by = "eia_id", relationship = "many-to-many") |>
-  count(year, State, freq) |>
-  filter(State %in% states_with_most_cap) |>
+  left_join(eha_eia, by = "eia_id", relationship = "many-to-many") |>
+  count(year, state, freq) |>
+  filter(state %in% states_with_most_cap) |>
   ggplot(aes(year, n, fill = freq)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~State, scales = "free_y") +
+  facet_wrap(~state, scales = "free_y") +
   theme_minimal() +
   labs(title = "Plant count by reporting frequency", y = "Count", x = "Year")
 
-ggsave("plots/eia_plant_count_by_freq.png", p_plant_count, width = 12, height = 10)
+ggsave("plots/eia_plant_count_by_freq.png", width = 12, height = 10)
 
 # %% Plot: capacity by reporting frequency and state
-p_capacity =
-  EIA_hydro_netgen_and_freq |>
+
+eia_hydro_netgen_and_freq |>
   filter(year > 2013) |>
   mutate(freq = if_else(freq == "AM" | freq == "AM/A", "A", freq)) |>
-  left_join(hydrosource_EIA, by = "eia_id", relationship = "many-to-many") |>
-  group_by(State, year, freq) |>
-  summarise(cap = sum(CH_MW), .groups = "drop") |>
-  filter(State %in% states_with_most_cap) |>
+  left_join(eha_eia, by = "eia_id", relationship = "many-to-many") |>
+  group_by(state, year, freq) |>
+  summarise(cap = sum(nameplate_mw), .groups = "drop") |>
+  filter(state %in% states_with_most_cap) |>
   ggplot(aes(year, cap, fill = freq)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~State, scales = "free_y") +
+  facet_wrap(~state, scales = "free_y") +
   theme_minimal() +
   labs(title = "Capacity by reporting frequency", y = "Capacity (MW)", x = "Year")
 
-ggsave("plots/eia_capacity_by_freq.png", p_capacity, width = 12, height = 10)
+ggsave("plots/eia_capacity_by_freq.png", width = 12, height = 10)
 
-# %% Check annual capacity by reporting frequency
+# %% Check annual capacity against EHA
 # fmt: skip
-EIA_hydro_netgen_and_freq |>
+eia_hydro_netgen_and_freq |>
   filter(year > 2013) |>
   mutate(
     netgen_total = netgen_jan + netgen_feb + netgen_mar + netgen_apr +
@@ -443,15 +456,15 @@ EIA_hydro_netgen_and_freq |>
       netgen_sep + netgen_oct + netgen_nov + netgen_dec
   ) |>
   select(netgen_total, eia_id, freq, year) |>
-  left_join(hydrosource_EIA, by = join_by(eia_id), relationship = "many-to-many") |>
+  left_join(eha_eia, by = join_by(eia_id), relationship = "many-to-many") |>
   group_by(year, freq) |>
-  summarise(x = sum(CH_MW, na.rm = TRUE), .groups = "drop") |>
+  summarise(x = sum(nameplate_mw, na.rm = TRUE), .groups = "drop") |>
   mutate(xx = x / sum(x)) |>
   filter(freq == "M")
 
 # %% Check for complete years
 # fmt: skip
-EIA_hydro_netgen_and_freq |>
+eia_hydro_netgen_and_freq |>
   filter(year > 2013) |>
   mutate(
     netgen_total = netgen_jan + netgen_feb + netgen_mar + netgen_apr +

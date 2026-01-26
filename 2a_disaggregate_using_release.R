@@ -1,6 +1,5 @@
 # ==============================================================================
-# Script: 2a_disaggregate_using_release.R
-# Project: RectifHyd - Rectified Hydropower Generation Dataset
+# RectifHyd: 2a_disaggregate_using_release.R
 # ==============================================================================
 #
 # Purpose:
@@ -13,7 +12,7 @@
 # Inputs:
 #   - data/flow/proc/flow_all_td.csv - gauge-based daily flow (from 1b)
 #   - data/ResOpsUS/time_series_all/ - ResOpsUS reservoir release time series
-#   - data/HILARRI_v1_1/ - links GRAND reservoir IDs to EHA plant IDs
+#   - data/HILARRI_v3.csv - links GRAND reservoir IDs to EHA plant IDs
 #   - ORNL EHA database - plant reference data
 #
 # Outputs:
@@ -29,10 +28,13 @@
 #   6. Merge with gauge-based fractions (gauge data takes priority)
 #
 # Notes:
-#   - ResOpsUS data largely ends in 2020; gauge data extends further
-#   - Q90 capping: [TODO: Explain rationale for Q90 threshold]
-#   - Imputation: [TODO: Document imputation strategy and validation]
-#   - [TODO: List plants covered by this method vs. fallback to 2b]
+#   - Direct observations of turbine flow are the best proxy and preferred if available
+#     - The best gage based data has already been selected in the 2a script
+#   - ResOpsUS outflow data is used but it largely ends in 2020; gauge data extends further
+#     - Total outflow data is imputed to fill in missing values, which may degrade the quality
+#   - Total outflow is capped at the 90th percentile to account for spill during high flow
+#   - Disaggregation fractions (aka proportions, or monthly weights) are computed as:
+#          monthly_fraction = month_release / annual_release
 #
 # Authors: Sean Turner (sean.turner@pnnl.gov)
 #          Cameron Bracken (cameron.bracken@pnnl.gov)
@@ -42,6 +44,9 @@
 #   v1.2.1 - CB - Oct 2023 update
 #   v1.3.0 - CB - May 2024 update
 #   v1.4.0 - CB - Jan 2026 update extending through 2024
+#               - Update to HILARRI v3
+#               - Code cleanup
+#               - Track the data sources better through the pipeline
 #
 # Data Sources:
 #   - HILARRI: https://doi.org/10.21951/HILARRI/1781642
@@ -49,6 +54,8 @@
 # ==============================================================================
 
 # %% Libraries and options
+library(conflicted)
+conflicted::conflicts_prefer(dplyr::filter)
 library(starfit)
 library(tidyverse)
 library(missRanger)
@@ -56,7 +63,7 @@ library(missRanger)
 options(
   readr.show_progress = FALSE,
   readr.show_col_types = FALSE,
-  pillar.width = 1e6
+  pillar.width = 1000
 )
 
 # %% File paths and settings
@@ -64,7 +71,7 @@ options(
 output_years = 2001:2024
 
 eha_file = "data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx"
-hilarri_file = "data/HILARRI_v1_1/HILARRI_v1_1_Public_SubsetHydropowerDams_Plants.csv"
+hilarri_file = "data/HILARRI_v3.csv"
 resops_dir = "data/ResOpsUS"
 flow_file = "data/flow/proc/flow_all_td.csv"
 output_file = "output/Output_2a_release_fractions.csv"
@@ -73,16 +80,13 @@ plot_file = "plots/resops.png"
 # %% Load EHA data to map EIA ID to EHA ID
 eha =
   readxl::read_xlsx(eha_file, sheet = "Operational") |>
-  select(EIA_ID = EIA_PtID, eha_ptid = EHA_PtID) |>
-  filter(!is.na(EIA_ID))
+  select(eia_id = EIA_PtID, eha_ptid = EHA_PtID) |>
+  filter(!is.na(eia_id))
 
 # %% Load HILARRI data
-HILARRI =
-  read_csv(hilarri_file) |>
-  filter(
-    !is.na(grand_id),
-    !is.na(eha_ptid)
-  ) |>
+hilarri =
+  read_csv(hilarri_file, na = '-9999') |>
+  drop_na(grand_id, eha_ptid) |>
   mutate(grand_id = as.character(grand_id)) |>
   # CB added this to prevent a many-to-many join,
   # HILARRI has multiple plants per grand_id due to mutiple powerhouses,
@@ -91,7 +95,7 @@ HILARRI =
   distinct(grand_id, .keep_all = TRUE)
 
 grand_to_eha =
-  HILARRI |>
+  hilarri |>
   select(eha_ptid, grand_id)
 
 grand_in_ResOpsUS =
@@ -165,7 +169,7 @@ resops_release_fraction_filled =
     by = join_by(month, year, grand_id)
   ) |>
   ungroup() |>
-  left_join(HILARRI, by = "grand_id") |>
+  left_join(hilarri, by = "grand_id") |>
   select(eha_ptid, year, month, fraction, imputed)
 
 # %% Diagnostic plot showing imputed data
@@ -196,9 +200,9 @@ gauge_flow_fraction =
     year = year(date),
     month = month(date)
   ) |>
-  group_by(EIA_ID, year, month, release_type = flow_cat) |>
+  group_by(eia_id, year, month, release_type = flow_cat) |>
   summarise(value = mean(value, na.rm = TRUE), .groups = "drop") |>
-  group_by(EIA_ID, year) |>
+  group_by(eia_id, year) |>
   mutate(
     fraction = value / sum(value),
     # the fraction will be NaN in years where all the values are 0,
@@ -206,7 +210,7 @@ gauge_flow_fraction =
     fraction = ifelse(is.na(fraction), 0, fraction)
   ) |>
   ungroup() |>
-  left_join(eha, by = "EIA_ID") |>
+  left_join(eha, by = "eia_id") |>
   select(eha_ptid, release_type, year, month, fraction) |>
   mutate(
     release_type = case_when(

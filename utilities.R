@@ -33,9 +33,9 @@
 # ==============================================================================
 
 # %% Libraries
-require(tidyverse)
-require(cder)
-require(dataRetrieval)
+library(tidyverse)
+library(cder)
+library(dataRetrieval)
 
 # %% USGS data retrieval
 #' get_usgs
@@ -583,7 +583,7 @@ multipage_pdf_timeseries_by_group_with_source = function(
             geom_point(
               aes(datetime, !!as.name(y_var), shape = imputed),
               color = "red",
-              size = 1,
+              size = 0.5,
               data = hydro_df_imputed
             )
           } else {
@@ -679,17 +679,19 @@ rectifhyd_version_comparison_plot =
     height = 10,
     random_subsample = NULL
   ) {
-    pdf(diag_plot_file, width = 12, height = 10)
+    pdf(diag_plot_file, width = width, height = height)
 
-    data_sources = unique(rectifhyd_long$data_source)
-    data_source_colors = ggthemes::colorblind_pal()(8)[1:length(data_sources) + 1]
+    data_sources = unique(rectifhyd_long$version)
+    # skip the 4th color, its red
+    data_source_colors = paletteer::paletteer_d("awtools::mpalette")[c(1:3, 5:9)[
+      1:length(data_sources)
+    ]]
     names(data_source_colors) = data_sources
 
-    rectifhyd_long |>
-      mutate(recommended_mwh = ifelse(recommended_data == 'RectifHyd', rectifhyd_mwh, eia_mwh)) %>%
+    rectifhyd_long %>%
       {
         if (!is.null(random_subsample)) {
-          filter(., eia_id %in% (rectifhyd_long$eia_id |> unique() |> sample(100)))
+          filter(., eia_id %in% (rectifhyd_long$eia_id |> unique() |> sample(random_subsample)))
         } else {
           .
         }
@@ -713,19 +715,23 @@ rectifhyd_version_comparison_plot =
           #   }
           p =
             plant |>
-            mutate(date = as.POSIXct(fast_strptime(sprintf("%s-%s", 2000, month), "%Y-%b"))) |>
+            drop_na(recommended_mwh) |>
+            mutate(plot_date = as.POSIXct(fast_strptime(sprintf("%s-%s", 2000, month), "%Y-%b"))) |>
             ggplot() +
             # geom_line(aes(date, eia_mwh, linetype = version)) +
-            geom_line(aes(date, recommended_mwh, color = data_source, linetype = data_source)) +
+            geom_line(
+              aes(plot_date, recommended_mwh, color = version, linetype = version),
+              linewidth = .8
+            ) +
             # imputed_geom +
             # paletteer::scale_color_paletteer_d("awtools::mpalette") +
             scale_color_manual(values = data_source_colors) +
-            theme_bw() +
+            theme_minimal() +
             theme(panel.grid.minor = element_blank()) +
             facet_wrap(~year) +
             scale_x_datetime(date_labels = "%b") +
-            labs(title = sprintf("%s - %s", plant$eia_id[1], plant$plant[1])) +
-            theme(legend.position = 'bottom')
+            labs(title = sprintf("%s - %s", plant$eia_id[1], plant$plant[1]), x = '') +
+            theme(legend.position = 'right')
           print(p)
         },
         .progress = TRUE

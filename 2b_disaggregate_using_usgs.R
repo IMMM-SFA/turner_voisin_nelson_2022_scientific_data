@@ -46,13 +46,16 @@
 # ==============================================================================
 
 # %% Libraries and options
+library(conflicted)
+conflicted::conflicts_prefer(dplyr::filter)
 library(dataRetrieval)
 library(tidyverse)
 library(readxl)
 
 options(
   readr.show_progress = FALSE,
-  readr.show_col_types = FALSE
+  readr.show_col_types = FALSE,
+  pillar.width = 1000
 )
 
 # %% File paths and settings
@@ -66,21 +69,21 @@ usgs_huc4_file = "data/USGS_00060_HUC4.csv"
 output_file = "output/Output_2b_huc4_fractions.csv"
 
 # %% Load HILARRI database
-HILARRI =
+hilarri =
   read_csv(hilarri_file) |>
   filter(!is.na(eha_ptid))
 
-# %% Get HUC4 for plants not in HILARRI
-additional_HUC =
+# %% Get huc4 for plants not in HILARRI
+additional_huc =
   read_xlsx(eha_file, sheet = "Operational") |>
-  filter(!(EHA_PtID %in% HILARRI$eha_ptid), !is.na(HUC)) |>
+  filter(!(EHA_PtID %in% hilarri$eha_ptid), !is.na(HUC)) |>
   # HUCs in the 2022 and 2023 data are formatted as numbers not text
   # so we have to pull some funny business to prevent scientific notation
   # getting converted to text and to preserve the leading zeros
-  mutate(HUC = format(HUC, scientific = FALSE)) |>
-  mutate(HUC = gsub(" ", "0", HUC)) |>
-  mutate(HUC4 = substr(HUC, 1, 4)) |>
-  select(eha_ptid = EHA_PtID, HUC4) |>
+  mutate(huc = format(HUC, scientific = FALSE)) |>
+  mutate(huc = gsub(" ", "0", huc)) |>
+  mutate(huc4 = substr(huc, 1, 4)) |>
+  select(eha_ptid = EHA_PtID, huc4) |>
   unique()
 
 # %% Get EHA IDs for plants that have release data
@@ -104,12 +107,12 @@ release_based_cases =
   pull(eha_ptid) |>
   unique()
 
-# %% Get HUC4 and remove cases where reservoir release have it covered
+# %% Get huc4 and remove cases where reservoir release have it covered
 plants_to_disag_with_flow =
-  HILARRI |>
-  mutate(HUC4 = substr(huc_12, 1, 4)) |>
-  select(eha_ptid, HUC4) |>
-  bind_rows(additional_HUC) |>
+  hilarri |>
+  mutate(huc4 = substr(huc_12, 1, 4)) |>
+  select(eha_ptid, huc4) |>
+  bind_rows(additional_huc) |>
   filter(!eha_ptid %in% release_based_cases)
 
 # %% Create year-month sequence
@@ -119,17 +122,17 @@ year_month_seq =
     month = factor(month.abb, levels = month.abb, ordered = TRUE)
   )
 
-# %% Pull USGS data for each HUC4
-HUC4_average_flows_all =
+# %% Pull USGS data for each huc4
+huc4_average_flows_all =
   read_csv(usgs_huc4_file) |>
-  select(HUC4, USGS_ID) |>
-  pmap_dfr(function(HUC4, USGS_ID) {
-    message(HUC4)
-    message(USGS_ID)
+  select(huc4, usgs_id) |>
+  pmap_dfr(function(huc4, usgs_id) {
+    message(huc4)
+    message(usgs_id)
 
     data_dl =
       dataRetrieval::readNWISdata(
-        sites = USGS_ID,
+        sites = usgs_id,
         service = "dv",
         parameterCd = "00060",
         asDateTime = FALSE,
@@ -144,30 +147,30 @@ HUC4_average_flows_all =
         date = dateTime
       ) |>
       mutate(day = day(date), month = month(date, label = TRUE), year = year(date)) |>
-      mutate(flow_cfs_Q90 = quantile(av_flow_cfs, 0.9, na.rm = TRUE)) |>
-      mutate(flow_cfs_capped = if_else(av_flow_cfs > flow_cfs_Q90, flow_cfs_Q90, av_flow_cfs)) |>
+      mutate(flow_cfs_q90 = quantile(av_flow_cfs, 0.9, na.rm = TRUE)) |>
+      mutate(flow_cfs_capped = if_else(av_flow_cfs > flow_cfs_q90, flow_cfs_q90, av_flow_cfs)) |>
       group_by(day, month, year) |>
       summarise(av_flow_cfs = mean(av_flow_cfs, na.rm = TRUE), .groups = "drop") |>
       group_by(month, year) |>
       summarise(av_flow_cfs = mean(av_flow_cfs, na.rm = TRUE), .groups = "drop") |>
       right_join(year_month_seq, by = c("month", "year")) |>
-      mutate(HUC4 = as.character(!!HUC4), USGS_ID = !!USGS_ID)
+      mutate(huc4 = as.character(!!huc4), usgs_id = !!usgs_id)
   })
 
 # %% Calculate flow-based fractions
 initial_fractions =
   plants_to_disag_with_flow |>
   left_join(
-    HUC4_average_flows_all |>
-      group_by(year, HUC4) |>
-      arrange(HUC4, year, month) |>
+    huc4_average_flows_all |>
+      group_by(year, huc4) |>
+      arrange(huc4, year, month) |>
       mutate(fraction = av_flow_cfs / sum(av_flow_cfs)) |>
       ungroup() |>
-      select(year, month, HUC4, fraction),
+      select(year, month, huc4, fraction),
     relationship = "many-to-many",
-    by = join_by(HUC4)
+    by = join_by(huc4)
   ) |>
-  select(-HUC4) |>
+  select(-huc4) |>
   group_by(eha_ptid, year) |>
   mutate(
     fraction = if_else(fraction == 0, 0.005, fraction),
@@ -210,7 +213,7 @@ fractions_final |>
 
 # %% Identify problem sites (for diagnostics)
 problem_sites =
-  HUC4_average_flows_all |>
+  huc4_average_flows_all |>
   filter(is.na(av_flow_cfs)) |>
-  pull(HUC4) |>
+  pull(huc4) |>
   unique()
