@@ -9,7 +9,7 @@
 #   diagnostic plots comparing versions.
 #
 # Inputs:
-#   - RectifHydv1.0_Q90_Spill_smoothed_SMOOTH_update_2024.csv (from script 3)
+#   - RectifHyd_Q90_Spill_smoothed_SMOOTH_update_2024.csv (from script 3)
 #
 # Outputs:
 #   - RectifHyd_v1.4.csv - final versioned dataset
@@ -37,7 +37,7 @@
 #          Cameron Bracken (cameron.bracken@pnnl.gov)
 #
 # Version History:
-#   v1.0   - Original version
+#   v1.0.0 - Original version
 #   v1.2.1 - Oct 2023 update
 #   v1.3.0 - May 2024 update
 #   v1.4.0 - Jan 2026 update with 2024 data
@@ -45,15 +45,14 @@
 
 # %% Libraries
 library(tidyverse)
+library(glue)
+s = glue::glue
+library(paletteer)
 
 # %% File paths and settings
-input_file = "RectifHydv1.0_Q90_Spill_smoothed_SMOOTH_update_2024.csv"
-output_file = "RectifHyd_v1.4.csv"
-diag_plot_file = "rectifhyd_diag.pdf"
+input_file = "output/RectifHyd_Q90_Spill_smoothed_update_2024.csv"
+output_file = "output/RectifHyd_v1.4.csv"
 
-# Files for version comparison (adjust paths as needed)
-prev_version_file = "RectifHyd_v1.3.csv"
-older_version_file = "~/projects/energy-exemplar/reproduceB1/RectifHyd_v1.2.1.csv"
 
 # %% Check data consistency
 read_csv(input_file) |>
@@ -76,47 +75,85 @@ rectifhyd =
     RectifHyd_MWh = hydro923plus_MWh
   ) |>
   select(
-    EIA_ID, plant, state, year, month, EIA_obs_freq,
-    RectifHyd_method, EIA_fraction, EIA_MWh,
-    RectifHyd_fraction, RectifHyd_MWh,
-    recommended_data, smoothed, scaled, imputed
+    EIA_ID,
+    plant,
+    state,
+    year,
+    month,
+    EIA_obs_freq,
+    RectifHyd_method,
+    EIA_fraction,
+    EIA_MWh,
+    RectifHyd_fraction,
+    RectifHyd_MWh,
+    recommended_data,
+    smoothed,
+    scaled,
+    imputed
   ) |>
-  mutate(recommended_data = if_else(recommended_data == "hydro923plus",
-    "RectifHyd", recommended_data
-  )) |>
+  mutate(
+    recommended_data = if_else(recommended_data == "hydro923plus", "RectifHyd", recommended_data)
+  ) |>
   mutate(
     EIA_ID = as.integer(EIA_ID),
     year = as.integer(year)
   ) |>
+  rename_all(tolower) |>
   mutate(across(where(is.double), \(x) round(x, 4)))
 
 # %% Write output
 rectifhyd |>
   write_csv(output_file)
 
+message('Wrote final Rectifhyd file: ', output_file)
+
 # %% Diagnostic: version comparison plots
 rectifhyd_long =
   bind_rows(
-    read_csv(prev_version_file) |> mutate(version = "1.3.0"),
-    read_csv(older_version_file) |> mutate(version = "1.2.1")
+    read_csv(output_file) |> rename_all(tolower) |> mutate(version = "1.4.0"),
+    read_csv(prev_version_file) |> rename_all(tolower) |> mutate(version = "1.3.0"),
+    read_csv(older_version_file) |> rename_all(tolower) |> mutate(version = "1.2.1"),
+    read_csv(original_version_file, comment = '##') |>
+      rename_all(tolower) |>
+      mutate(version = "1.0.1")
+  ) |>
+  mutate(
+    imputed = ifelse(is.na(imputed) | version == '1.0.1' | version == '1.0.1', FALSE, imputed)
+  ) |>
+  mutate(
+    data_source = case_when(
+      recommended_data == 'RectifHyd' & !imputed ~ s(
+        'RectifHyd_{version}_{rectifhyd_method}_imputed'
+      ),
+      recommended_data == 'RectifHyd' & imputed ~ s('RectifHyd_{version}_{rectifhyd_method}'),
+      recommended_data == 'EIA-923' & imputed ~ s('EIA-923_{version}')
+    )
   )
 
-pdf(diag_plot_file, width = 10, height = 10)
+
+rectifhyd_version_comparison_plot(rectifhyd_long, diag_plot_file, random_subsample = 20)
+
+
+# %% Diagnostic: data source comparison
 rectifhyd_long |>
-  group_by(EIA_ID) |>
-  group_split() |>
-  map(function(plant) {
-    p =
-      plant |>
-      mutate(date = as.POSIXct(fast_strptime(sprintf("%s-%s", 2000, month), "%Y-%b"))) |>
-      ggplot() +
-      geom_line(aes(date, RectifHyd_MWh, linetype = version, color = version)) +
-      scale_color_manual(values = c("darkblue", "darkorange")) +
-      theme_bw() +
-      theme(panel.grid.minor = element_blank()) +
-      facet_wrap(~year) +
-      scale_x_datetime(date_labels = "%b") +
-      labs(title = sprintf("%s - %s", plant$EIA_ID[1], plant$plant[1]))
-    print(p)
-  }, .progress = TRUE)
-dev.off()
+  mutate(
+    recommended_source = ifelse(
+      recommended_data == 'EIA-923',
+      'EIA-923',
+      s('{recommended_data}_{rectifhyd_method}')
+    )
+  ) |>
+  group_by(version, recommended_source) |>
+  count() |>
+  group_by(version) |>
+  mutate(percent = 100 * n / sum(n)) |>
+  ggplot() +
+  geom_bar(aes(version, percent, fill = recommended_source), stat = 'identity') +
+  theme_classic() +
+  theme_sub_legend(position = 'bottom') +
+  labs(
+    y = '% of total data points',
+    x = 'RectifHyd Version',
+    title = 'Recomended data sources for each RectifHyd Version'
+  )
+ggsave('plots/data_source_comparison.pdf')

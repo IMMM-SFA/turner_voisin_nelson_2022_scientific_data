@@ -105,14 +105,22 @@ get_pnh = function(sta_code, par_code, date_start, date_end) {
 
   url = paste0(
     url_head,
-    "station=", sta_code,
-    "&pcode=", par_code,
-    "&year=", year_start,
-    "&month=", month_start,
-    "&day=", day_start,
-    "&year=", year_end,
-    "&month=", month_end,
-    "&day=", day_end,
+    "station=",
+    sta_code,
+    "&pcode=",
+    par_code,
+    "&year=",
+    year_start,
+    "&month=",
+    month_start,
+    "&day=",
+    day_start,
+    "&year=",
+    year_end,
+    "&month=",
+    month_end,
+    "&day=",
+    day_end,
     "&format=csv"
   )
 
@@ -160,13 +168,21 @@ get_mbh = function(sta_code, par_code, date_start, date_end) {
 
   url = paste0(
     url_head,
-    sta_code, "%20", par_code,
-    "&syer=", year_start,
-    "&smnth=", month_start,
-    "&sdy=", day_start,
-    "&eyer=", year_end,
-    "&emnth=", month_end,
-    "&edy=", day_end,
+    sta_code,
+    "%20",
+    par_code,
+    "&syer=",
+    year_start,
+    "&smnth=",
+    month_start,
+    "&sdy=",
+    day_start,
+    "&eyer=",
+    year_end,
+    "&emnth=",
+    month_end,
+    "&edy=",
+    day_end,
     "&format=2"
   )
 
@@ -306,9 +322,20 @@ get_cdss = function(sta_abb, date_start, date_end) {
     "&dateFormat=dateOnly",
     "&fields=stationNum%2Cabbrev%2CmeasType%2CmeasDate%2Cvalue%2CflagA%2CflagC%2CflagD%2CdataSource%2Cmodified%2CmeasUnit",
     "&encoding=deflate",
-    "&abbrev=", sta_abb,
-    "&min-measDate=", month_start, "%2F", day_start, "%2F", year_start,
-    "&max-measDate=", month_end, "%2F", day_end, "%2F", year_end
+    "&abbrev=",
+    sta_abb,
+    "&min-measDate=",
+    month_start,
+    "%2F",
+    day_start,
+    "%2F",
+    year_start,
+    "&max-measDate=",
+    month_end,
+    "%2F",
+    day_end,
+    "%2F",
+    year_end
   )
 
   dat_raw = read_lines(url)
@@ -381,11 +408,26 @@ get_nwd = function(item_id, units, dur_code, date_start, date_end) {
 
       url = paste0(
         url_head,
-        "id=", item_id, "%3Aunits%3D", units,
+        "id=",
+        item_id,
+        "%3Aunits%3D",
+        units,
         "&headers=true",
         "&timezone=PST",
-        "&startdate=", month_start, "%2F", day_start, "%2F", year_start, "+06%3A00",
-        "&enddate=", month_end, "%2F", day_end, "%2F", year_end, "+06%3A00"
+        "&startdate=",
+        month_start,
+        "%2F",
+        day_start,
+        "%2F",
+        year_start,
+        "+06%3A00",
+        "&enddate=",
+        month_end,
+        "%2F",
+        day_end,
+        "%2F",
+        year_end,
+        "+06%3A00"
       )
 
       # TODO error handling
@@ -405,11 +447,26 @@ get_nwd = function(item_id, units, dur_code, date_start, date_end) {
   } else if (dur_code == "I" & yr_ct <= 10) {
     url = paste0(
       url_head,
-      "id=", item_id, "%3Aunits%3D", units,
+      "id=",
+      item_id,
+      "%3Aunits%3D",
+      units,
       "&headers=true",
       "&timezone=PST",
-      "&startdate=", month_start, "%2F", day_start, "%2F", year_start, "+06%3A00",
-      "&enddate=", month_end, "%2F", day_end, "%2F", year_end, "+06%3A00"
+      "&startdate=",
+      month_start,
+      "%2F",
+      day_start,
+      "%2F",
+      year_start,
+      "+06%3A00",
+      "&enddate=",
+      month_end,
+      "%2F",
+      day_end,
+      "%2F",
+      year_end,
+      "+06%3A00"
     )
 
     # TODO error handling
@@ -427,11 +484,26 @@ get_nwd = function(item_id, units, dur_code, date_start, date_end) {
   } else if (dur_code == "D") {
     url = paste0(
       url_head,
-      "id=", item_id, "%3Aunits%3D", units,
+      "id=",
+      item_id,
+      "%3Aunits%3D",
+      units,
       "&headers=true",
       "&timezone=PST",
-      "&startdate=", month_start, "%2F", day_start, "%2F", year_start, "+06%3A00",
-      "&enddate=", month_end, "%2F", day_end, "%2F", year_end, "+06%3A00"
+      "&startdate=",
+      month_start,
+      "%2F",
+      day_start,
+      "%2F",
+      year_start,
+      "+06%3A00",
+      "&enddate=",
+      month_end,
+      "%2F",
+      day_end,
+      "%2F",
+      year_end,
+      "+06%3A00"
     )
 
     # TODO error handling
@@ -585,3 +657,82 @@ groups_gt1 = function(df) {
     count() |>
     filter(n > 1)
 }
+
+
+#' Title
+#'
+#' @param rectifhyd_long a combined data frame of all the version of rectifhyd to compare
+#' @param diag_plot_file output plot name
+#' @param width of plot file
+#' @param height of plot file
+#' @param random_subsample for testing, set this to a number to randomply subsample all plants
+#'
+#' @returns nothing
+#'
+#' @export
+#' @examples
+rectifhyd_version_comparison_plot =
+  function(
+    rectifhyd_long,
+    diag_plot_file,
+    width = 10,
+    height = 10,
+    random_subsample = NULL
+  ) {
+    pdf(diag_plot_file, width = 12, height = 10)
+
+    data_sources = unique(rectifhyd_long$data_source)
+    data_source_colors = ggthemes::colorblind_pal()(8)[1:length(data_sources) + 1]
+    names(data_source_colors) = data_sources
+
+    rectifhyd_long |>
+      mutate(recommended_mwh = ifelse(recommended_data == 'RectifHyd', rectifhyd_mwh, eia_mwh)) %>%
+      {
+        if (!is.null(random_subsample)) {
+          filter(., eia_id %in% (rectifhyd_long$eia_id |> unique() |> sample(100)))
+        } else {
+          .
+        }
+      } |>
+      group_by(eia_id) |>
+      group_split() |>
+      walk(
+        function(plant) {
+          # browser()
+          # imputed_points = plant |> filter(imputed)
+          # imputed_geom =
+          #   if (nrow(plant |> filter(imputed)) > 0) {
+          #     # browser()
+          #     geom_point(
+          #       aes(date, recommended_mwh, shape = imputed),
+          #       color = 'red',
+          #       size = .5
+          #     )
+          #   } else {
+          #     geom_blank()
+          #   }
+          p =
+            plant |>
+            mutate(date = as.POSIXct(fast_strptime(sprintf("%s-%s", 2000, month), "%Y-%b"))) |>
+            ggplot() +
+            # geom_line(aes(date, eia_mwh, linetype = version)) +
+            geom_line(aes(date, recommended_mwh, color = data_source, linetype = data_source)) +
+            # imputed_geom +
+            # paletteer::scale_color_paletteer_d("awtools::mpalette") +
+            scale_color_manual(values = data_source_colors) +
+            theme_bw() +
+            theme(panel.grid.minor = element_blank()) +
+            facet_wrap(~year) +
+            scale_x_datetime(date_labels = "%b") +
+            labs(title = sprintf("%s - %s", plant$eia_id[1], plant$plant[1])) +
+            theme(legend.position = 'bottom')
+          print(p)
+        },
+        .progress = TRUE
+      )
+    message('Wrote: ', diag_plot_file)
+    on.exit({
+      dev.off()
+    })
+    invisible()
+  }

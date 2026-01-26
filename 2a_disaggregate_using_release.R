@@ -11,9 +11,9 @@
 #     2. ResOpsUS reservoir releases - fallback for plants with reservoirs
 #
 # Inputs:
-#   - Data/flow/proc/flow_all_td.csv - gauge-based daily flow (from 1b)
-#   - Data/ResOpsUS/time_series_all/ - ResOpsUS reservoir release time series
-#   - Data/HILARRI_v1_1/ - links GRAND reservoir IDs to EHA plant IDs
+#   - data/flow/proc/flow_all_td.csv - gauge-based daily flow (from 1b)
+#   - data/ResOpsUS/time_series_all/ - ResOpsUS reservoir release time series
+#   - data/HILARRI_v1_1/ - links GRAND reservoir IDs to EHA plant IDs
 #   - ORNL EHA database - plant reference data
 #
 # Outputs:
@@ -38,10 +38,10 @@
 #          Cameron Bracken (cameron.bracken@pnnl.gov)
 #
 # Version History:
-#   v1.0   - Original version
-#   v1.2.1 - Oct 2023 update
-#   v1.3.0 - May 2024 update
-#   v1.4.0 - Jan 2026 update extending through 2024
+#   v1.0   - ST - Original version
+#   v1.2.1 - CB - Oct 2023 update
+#   v1.3.0 - CB - May 2024 update
+#   v1.4.0 - CB - Jan 2026 update extending through 2024
 #
 # Data Sources:
 #   - HILARRI: https://doi.org/10.21951/HILARRI/1781642
@@ -63,11 +63,11 @@ options(
 # resops has some data in 2021 but for the most part it ends in 2020
 output_years = 2001:2024
 
-eha_file = "Data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx"
-hilarri_file = "Data/HILARRI_v1_1/HILARRI_v1_1_Public_SubsetHydropowerDams_Plants.csv"
-resops_dir = "Data/ResOpsUS"
-flow_file = "Data/flow/proc/flow_all_td.csv"
-output_file = "Output_2a_release_fractions.csv"
+eha_file = "data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx"
+hilarri_file = "data/HILARRI_v1_1/HILARRI_v1_1_Public_SubsetHydropowerDams_Plants.csv"
+resops_dir = "data/ResOpsUS"
+flow_file = "data/flow/proc/flow_all_td.csv"
+output_file = "output/Output_2a_release_fractions.csv"
 plot_file = "plots/resops.png"
 
 # %% Load EHA data to map EIA ID to EHA ID
@@ -196,7 +196,7 @@ gauge_flow_fraction =
     year = year(date),
     month = month(date)
   ) |>
-  group_by(EIA_ID, year, month) |>
+  group_by(EIA_ID, year, month, release_type = flow_cat) |>
   summarise(value = mean(value, na.rm = TRUE), .groups = "drop") |>
   group_by(EIA_ID, year) |>
   mutate(
@@ -207,23 +207,40 @@ gauge_flow_fraction =
   ) |>
   ungroup() |>
   left_join(eha, by = "EIA_ID") |>
-  select(eha_ptid, year, month, fraction)
+  select(eha_ptid, release_type, year, month, fraction) |>
+  mutate(
+    release_type = case_when(
+      release_type == 'turbine' ~ 'turbine_release',
+      release_type == 'representative' ~ 'representative_gage',
+      release_type == 'total' ~ 'total_plant_outflow',
+      release_type == 'basin' ~ 'basin_outlet',
+      .default = release_type
+    )
+  )
 
 # %% Combine release fractions (prefer gauge-based over ResOpsUS)
 release_based_fractions =
   gauge_flow_fraction |>
   full_join(
     resops_release_fraction_filled |> select(-imputed),
-    by = join_by(eha_ptid, year, month)
+    by = join_by(eha_ptid, year, month),
+    suffix = c('_release', '_resops')
   ) |>
   mutate(
     fraction = case_when(
-      !is.na(fraction.x) ~ fraction.x,
-      !is.na(fraction.y) ~ fraction.y,
+      !is.na(fraction_release) ~ fraction_release,
+      !is.na(fraction_resops) ~ fraction_resops,
       .default = NA
     )
   ) |>
-  select(-fraction.x, -fraction.y) |>
+  mutate(
+    release_fraction_type = case_when(
+      !is.na(fraction_release) ~ release_type,
+      !is.na(fraction_resops) ~ 'resops',
+      .default = NA_character_
+    )
+  ) |>
+  select(-fraction_release, -fraction_resops) |>
   group_by(eha_ptid, year) |>
   # fix for a year of all 0 fractions
   mutate(

@@ -15,7 +15,7 @@
 #   - Output_2b_huc4_fractions.csv - HUC4 flow-based monthly fractions
 #
 # Outputs:
-#   - RectifHydv1.0_Q90_Spill_smoothed_SMOOTH_update_2024.csv - main output
+#   - RectifHyd_Q90_Spill_smoothed_SMOOTH_update_2024.csv - main output
 #   - combined_data_with_PNNL_calcs.csv - intermediate calculations
 #   - NetGen_provisional_MWh.csv - provisional monthly generation
 #
@@ -49,10 +49,10 @@
 #          Cameron Bracken (cameron.bracken@pnnl.gov)
 #
 # Version History:
-#   v1.0   - Original version
-#   v1.2.1 - Oct 2023 update
-#   v1.3.0 - May 2024 update
-#   v1.4.0 - Jan 2026 update extending through 2024
+#   v1.0.0 - ST - Original version
+#   v1.2.1 - CB - Oct 2023 update
+#   v1.3.0 - CB - May 2024 update
+#   v1.4.0 - CB - Jan 2026 update extending through 2024
 # ==============================================================================
 
 # %% Libraries and options
@@ -70,12 +70,12 @@ options(
 start_year = 2001
 end_year = 2024
 
-release_fractions_file = "Output_2a_release_fractions.csv"
-huc4_fractions_file = "Output_2b_huc4_fractions.csv"
-eia_file = "Output_1_EIA_MWh.csv"
-output_file = "RectifHydv1.0_Q90_Spill_smoothed_SMOOTH_update_2024.csv"
-combined_data_file = "combined_data_with_PNNL_calcs.csv"
-netgen_file = "NetGen_provisional_MWh.csv"
+release_fractions_file = "output/Output_2a_release_fractions.csv"
+huc4_fractions_file = "output/Output_2b_huc4_fractions.csv"
+eia_file = "output/Output_1_EIA_MWh.csv"
+output_file = "output/RectifHyd_Q90_Spill_smoothed_update_2024.csv"
+combined_data_file = "output/combined_data_with_PNNL_calcs.csv"
+netgen_file = "output/NetGen_provisional_MWh.csv"
 
 # %% Calculate hours per month for MWh to MW conversion
 hours_per_month =
@@ -158,34 +158,37 @@ all_fractions =
   bind_rows(release_huc4_mix)
 
 # %% Load and impute EIA data
-eia_raw = read_csv(eia_file)
+# TODO finish updating the naming to use lower case variables
+eia_raw = read_csv(eia_file) |> rename(EIA_ID = eia_id)
 
 eia_missing =
   eia_raw |>
-  pivot_longer(-c(eia_id, EHA_PtID, year, plant, state, nameplate_MW, freq, netgen_annual)) |>
+  pivot_longer(-c(EIA_ID, EHA_PtID, year, plant, state, nameplate_MW, freq, netgen_annual)) |>
   filter(is.na(value)) |>
-  select(eia_id, EHA_PtID, year, month = name) |>
-  mutate(imputed = TRUE)
+  select(EIA_ID, EHA_PtID, year, month = name) |>
+  mutate(eia_imputed = TRUE)
 
 month_num = 1:12 |> `names<-`(month.abb)
 
 # Impute all missing monthly values
+# this is only used to get an estimate of the EIA based monthly fraction
+# flow based disag is preferred
 eia_imputed_values =
   eia_raw |>
-  select(eia_id, year, nameplate_MW, all_of(month.abb)) |>
-  pivot_longer(-c(eia_id, year, nameplate_MW), names_to = "month") |>
+  select(EIA_ID, year, nameplate_MW, all_of(month.abb)) |>
+  pivot_longer(-c(EIA_ID, year, nameplate_MW), names_to = "month") |>
   mutate(month = month_num[month]) |>
-  pivot_wider(id_cols = c(year, month), names_from = eia_id) |>
+  pivot_wider(id_cols = c(year, month), names_from = EIA_ID) |>
   missRanger() |>
-  pivot_longer(-c(year, month), names_to = "eia_id") |>
+  pivot_longer(-c(year, month), names_to = "EIA_ID") |>
   mutate(month = month.abb[month]) |>
-  pivot_wider(id_cols = c(year, eia_id), names_from = month) |>
+  pivot_wider(id_cols = c(year, EIA_ID), names_from = month) |>
   mutate(netgen_annual = Jan + Feb + Mar + Apr + May + Jun + Jul + Aug + Sep + Oct + Nov + Dec)
 
 eia_imputed =
   eia_raw |>
   select(-all_of(month.abb), -netgen_annual) |>
-  inner_join(eia_imputed_values |> mutate(eia_id = as.numeric(eia_id)), by = join_by(eia_id, year))
+  inner_join(eia_imputed_values |> mutate(eia_id = as.numeric(EIA_ID)), by = join_by(EIA_ID, year))
 
 # %% Prepare EIA data for disaggregation
 EIA_data =
@@ -202,7 +205,6 @@ EIA_data =
   ungroup()
 
 # %% Perform disaggregation with smoothing
-# TODO: NEED TO GO BACK TO PART 2a/b TO CHECK CASES WHERE THE FRACTION IS NA FOR SEVERAL MONTHS (e.g., EIA_ID == 16)
 combined_data_with_PNNL_calcs =
   EIA_data |>
   left_join(all_fractions, by = c("year", "month", "EHA_PtID" = "eha_ptid")) |>
@@ -222,95 +224,102 @@ combined_data_with_PNNL_calcs =
     PNNL_MW = PNNL_MWh / n_hours,
     EIA_MW = EIA_MWh / n_hours
   ) |>
-  group_by(eia_id, year) |>
+  group_by(eia_id) |>
   filter(!state %in% c("AK", "HI")) |>
-  split(f = ~eia_id) |>
+  group_split() |>
   map_dfr(function(x) {
+    message(x$year, 1)
     x |>
-      split(f = ~year) |>
-      map_dfr(function(x_yr) {
-        smoothed = FALSE
-        scaled = FALSE
-        counter = 0
+      group_by(year) |>
+      group_split() |>
+      map_dfr(
+        function(x_yr) {
+          smoothed = FALSE
+          scaled = FALSE
+          counter = 0
 
-        message(unique(x$eia_id), " ", unique(x_yr$year))
-        # We apply a loess smoothing spline to the provisional allocation factors
-        # (low degree of smoothing; span = 0.2), repeating until generation is more
-        # reasonable with nameplate capacity not exceeded and no monthly factor
-        # greater than 0.25, which would imply a quarter of annual generation
-        # occurring in a single month. This threshold was selected based on an
-        # analysis of existing monthly generating data across observed plants
-        # (0.25 is very rarely exceeded). Final adjusted factors are then multiplied
-        # by observed annual generation to create a rectified set of monthly generation
-        # estimates that sum to observed annual generation at each plant.
-        repeat {
-          max_fraction = max(x_yr[["fraction"]])
-          np_test = any(x_yr[["PNNL_MW"]] > (x_yr[["nameplate_MW"]]))
+          # message(unique(x$eia_id), " ", unique(x_yr$year))
+          # We apply a loess smoothing spline to the provisional allocation factors
+          # (low degree of smoothing; span = 0.2), repeating until generation is more
+          # reasonable with nameplate capacity not exceeded and no monthly factor
+          # greater than 0.25, which would imply a quarter of annual generation
+          # occurring in a single month. This threshold was selected based on an
+          # analysis of existing monthly generating data across observed plants
+          # (0.25 is very rarely exceeded). Final adjusted factors are then multiplied
+          # by observed annual generation to create a rectified set of monthly generation
+          # estimates that sum to observed annual generation at each plant.
+          repeat {
+            max_fraction = max(x_yr[["fraction"]])
+            np_test = any(x_yr[["PNNL_MW"]] > (x_yr[["nameplate_MW"]]))
 
-          counter = counter + 1
+            counter = counter + 1
 
-          if (max_fraction > 0.25 | np_test == TRUE) {
-            smoothed = TRUE
+            if (max_fraction > 0.25 | np_test == TRUE) {
+              smoothed = TRUE
 
-            if (nrow(x_yr) < 12) {
-              browser()
+              if (nrow(x_yr) < 12) {
+                browser()
+              }
+
+              # Stick together the same year on the back and the front for smoothing
+              x_yr =
+                bind_rows(x_yr, x_yr, x_yr) |>
+                mutate(
+                  mth = 1:36,
+                  fraction_smoothed = predict(loess(
+                    fraction ~ mth,
+                    span = 0.2,
+                    data = pick(everything())
+                  ))
+                ) |>
+                slice(13:24) |>
+                mutate(fraction_smoothed = if_else(fraction_smoothed < 0, 0, fraction_smoothed)) |>
+                mutate(fraction = fraction_smoothed / sum(fraction_smoothed)) |>
+                select(-mth, -fraction_smoothed) |>
+                mutate(PNNL_MWh = fraction * netgen_annual, PNNL_MW = PNNL_MWh / n_hours)
             }
 
-            # Stick together the same year on the back and the front for smoothing
-            x_yr =
-              bind_rows(x_yr, x_yr, x_yr) |>
-              mutate(
-                mth = 1:36,
-                fraction_smoothed = predict(loess(fraction ~ mth, span = 0.3, data = pick(everything())))
-              ) |>
-              slice(13:24) |>
-              mutate(fraction_smoothed = if_else(fraction_smoothed < 0, 0, fraction_smoothed)) |>
-              mutate(fraction = fraction_smoothed / sum(fraction_smoothed)) |>
-              select(-mth, -fraction_smoothed) |>
-              mutate(PNNL_MWh = fraction * netgen_annual, PNNL_MW = PNNL_MWh / n_hours)
+            if (counter >= 50) {
+              # Bail out if the smoothing is taking too long
+              message("Scaling monthly distribution")
+              x_yr =
+                x_yr |>
+                mutate(fraction = 1 / 12) |>
+                # Instead of assigning a flat profile, shift the monthly distribution down so the max
+                # is the nameplate capacity, preserving the monthly shape (this happens only rarely)
+                mutate(
+                  PNNL_MW = fraction * netgen_annual / n_hours,
+                  PNNL_MWh = PNNL_MW / max(PNNL_MW) * nameplate_MW * n_hours,
+                  PNNL_MW = PNNL_MWh / n_hours
+                )
+              scaled = TRUE
+            }
+
+            if (
+              (!max(x_yr[["fraction"]]) > 0.25 &
+                !any(x_yr[["PNNL_MW"]] > (x_yr[["nameplate_MW"]]))) |
+                counter >= 50
+            ) {
+              break
+            }
           }
 
-          if (counter >= 50) {
-            # Bail out if the smoothing is taking too long
-            message("Scaling monthly distribution")
-            x_yr =
-              x_yr |>
-              mutate(fraction = 1 / 12) |>
-              # Instead of assigning a flat profile, shift the monthly distribution down so the max
-              # is the nameplate capacity, preserving the monthly shape (this happens only rarely)
-              mutate(
-                PNNL_MW = fraction * netgen_annual / n_hours,
-                PNNL_MWh = PNNL_MW / max(PNNL_MW) * nameplate_MW * n_hours,
-                PNNL_MW = PNNL_MWh / n_hours
-              )
-            scaled = TRUE
-          }
-
-          if (
-            (!max(x_yr[["fraction"]]) > 0.25 &
-              !any(x_yr[["PNNL_MW"]] > (x_yr[["nameplate_MW"]]))) |
-              counter >= 50
-          ) {
-            break
-          }
-        }
-
-        return(x_yr |> mutate(smoothed = !!smoothed, scaled = !!scaled))
-      })
+          return(x_yr |> mutate(smoothed = !!smoothed, scaled = !!scaled))
+        },
+        .progress = T
+      )
   })
 
 # %% Identify plants that should use EIA data
 recommended_EIA_switch =
   combined_data_with_PNNL_calcs |>
-  filter(
-    year %in% 2020:2024,
-    freq == "M"
-  ) |>
-  pull(eia_id) |>
-  unique()
+  filter(freq == "M") |>
+  distinct(year, EIA_ID = eia_id) |>
+  mutate(use_eia_monthly = TRUE)
 
-# %% Create final hydro923plus dataset
-hydro923plus =
+
+# %% Create final rectifhyd dataset
+rectifhyd =
   combined_data_with_PNNL_calcs |>
   ungroup() |>
   mutate(
@@ -330,42 +339,52 @@ hydro923plus =
     EIA_fraction,
     EIA_MWh,
     EIA_obs_freq = freq,
-    hydro923plus_fraction = fraction,
-    hydro923plus_MWh = PNNL_MWh,
-    hydro923plus_method = f_type,
+    rectifhyd_fraction = fraction,
+    rectifhyd_MWh = PNNL_MWh,
+    rectifhyd_method = f_type,
     smoothed,
     scaled,
     imputed
   ) |>
   arrange(EHA_PtID, year, month) |>
-  replace_na(list(hydro923plus_method = "NO FLOW DATA")) |>
+  replace_na(list(rectifhyd_method = "NO FLOW DATA")) |>
   mutate(
-    hydro923plus_MWh = if_else(hydro923plus_method == "NO FLOW DATA", NA_real_, hydro923plus_MWh),
-    hydro923plus_fraction = if_else(
-      hydro923plus_method == "NO FLOW DATA",
+    rectifhyd_MWh = if_else(rectifhyd_method == "NO FLOW DATA", NA_real_, rectifhyd_MWh),
+    rectifhyd_fraction = if_else(
+      rectifhyd_method == "NO FLOW DATA",
       NA_real_,
-      hydro923plus_fraction
+      rectifhyd_fraction
     )
+  ) |>
+  left_join(recommended_EIA_switch, by = join_by(EIA_ID, year)) |>
+  mutate(
+    use_eia_monthly = ifelse(is.na(use_eia_monthly), FALSE, use_eia_monthly)
   ) |>
   mutate(
     recommended_data = if_else(
-      EIA_ID %in% recommended_EIA_switch | hydro923plus_method == "NO FLOW DATA",
+      use_eia_monthly | rectifhyd_method == "NO FLOW DATA",
       "EIA-923",
-      "hydro923plus"
+      "rectifhyd"
     )
   ) |>
   mutate(
     EIA_ID = as.character(EIA_ID),
     year = as.integer(year)
   ) |>
-  mutate(across(where(is.double), \(x) round(x, 4)))
+  mutate(across(where(is.double), \(x) round(x, 4))) |>
+  mutate(
+    date = ym(sprintf('%s-%s', year, month)),
+    monthi = month(date),
+    n_hours = days_in_month(date) * 24
+  )
+
 
 # %% Print summary and write output
-hydro923plus |>
+rectifhyd |>
   count(year) |>
   print(n = 30)
 
-hydro923plus |>
+rectifhyd |>
   write_csv(output_file)
 
 write_csv(combined_data_with_PNNL_calcs, combined_data_file)
@@ -411,11 +430,11 @@ read_csv(output_file) |>
     !state %in% c("AK", "HI")
   ) |>
   mutate(month = factor(month, levels = month.abb)) |>
-  select(EIA_ID, state, month, `EIA-923` = EIA_fraction, hydro923plus = hydro923plus_fraction) |>
+  select(EIA_ID, state, month, `EIA-923` = EIA_fraction, rectifhyd = rectifhyd_fraction) |>
   arrange(EIA_ID, month) |>
   left_join(tibble(state = state.abb, division = state.division), by = "state") |>
   mutate(division = gsub(" ", "\n", division)) |>
-  ggplot(aes(month, hydro923plus, group = EIA_ID)) +
+  ggplot(aes(month, rectifhyd, group = EIA_ID)) +
   geom_line(col = "grey", alpha = 0.5) +
   geom_line(aes(y = `EIA-923`), col = "black", lwd = 0.8, linetype = 2) +
   facet_wrap(~division, nrow = 3) +
@@ -431,29 +450,50 @@ read_csv(output_file) |>
   labs(
     y = NULL,
     title = "RectifHyd generation allocation compared to EIA-923",
+    subtitle = 'black=EIA, grey=RectifHyd',
     x = NULL
   )
+ggsave('plots/monthly_disag_allocation_923_compare.pdf', width = 14, height = 8)
 
 # %% Diagnostic: capacity factor heatmap
-combined_data_with_PNNL_calcs |>
-  group_by(eia_id, year) |>
-  filter(freq != "M") |>
-  mutate(PNNL_MWh = sum(PNNL_MWh)) |>
-  ungroup() |>
-  mutate(fraction_fixed = PNNL_MWh / mean(netgen_annual)) |>
-  mutate(fraction_fixed_ = PNNL_MWh / sum(PNNL_MWh)) |>
-  mutate(PNNL_MWh = fraction * netgen_annual) |>
-  mutate(month = factor(month, levels = month.abb)) |>
-  arrange(eia_id, year, month) |>
-  filter(!(is.na(EIA_MWh) & is.na(PNNL_MWh))) |>
-  filter(!is.na(PNNL_MWh)) |>
-  group_by(state, year, month) |>
-  mutate(cap_MWh = nameplate_MW * n_hours) |>
-  summarise(PNNL = sum(PNNL_MWh), EIA = sum(EIA_MWh), cap_MWh = sum(cap_MWh), .groups = "drop") |>
-  pivot_longer(c(PNNL, EIA), names_to = "data", values_to = "MWh") |>
-  mutate(cap_factor = MWh / cap_MWh) |>
-  filter(state %in% c("VT", "ID", "WY", "CA")) |>
+
+read_csv(output_file) %>%
+  rename_all(tolower) |>
+  # filter(PNNL_MWh > NP_MWh)
+  group_by(eia_id, year) %>%
+  filter(eia_obs_freq != "M") %>%
+  mutate(pnnl_mwh = sum(rectifhyd_mwh)) %>%
+  ungroup() %>%
+  # mutate(fraction_fixed = pnnl_mwh / mean(netgen_annual)) %>%
+  # mutate(fraction_fixed_ = pnnl_mwh / sum(pnnl_mwh)) %>%
+  # filter(abs(fraction_fixed - fraction_fixed_) > 0.001)
+  # mutate(gen_MWh = if_else(freq == "M", EIA_MWh, pnnl_mwh)) %>%
+  # mutate(gen_MWh = round(gen_MWh, 3))
+
+  mutate(pnnl_mwh = rectifhyd_mwh) %>%
+  mutate(
+    rec_mwh = ifelse(recommended_data == 'EIA-923', eia_mwh, rectifhyd_mwh)
+  ) |>
+  mutate(month = factor(month, levels = month.abb)) %>%
+  arrange(eia_id, year, month) %>%
+  filter(!(is.na(eia_mwh) & is.na(pnnl_mwh))) %>%
+  filter(!is.na(pnnl_mwh)) %>%
+  group_by(state, year, month) %>%
+  mutate(cap_mwh = nameplate_mw * n_hours) %>%
+  # filter(cap_MWh <pnnl_mwh)
+  summarise(
+    rectifhyd = sum(pnnl_mwh),
+    EIA = sum(eia_mwh),
+    recommended = sum(rec_mwh),
+    cap_mwh = sum(cap_mwh)
+  ) %>%
+  gather(data, mwh, -state, -year, -month, -cap_mwh) %>%
+  mutate(cap_factor = mwh / cap_mwh) %>%
+  filter(state %in% c("VT", "ID", "WY", "CA", 'OR', "WA")) %>%
   ggplot(aes(year, month, fill = cap_factor)) +
   geom_tile() +
   facet_grid(state ~ data) +
-  scale_fill_viridis()
+  scale_fill_viridis() +
+  theme_minimal() +
+  labs(y = '')
+ggsave('plots/data_source_heatmap_by_state.pdf', width = 12, height = 10)

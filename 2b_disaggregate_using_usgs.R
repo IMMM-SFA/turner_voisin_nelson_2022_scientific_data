@@ -10,8 +10,8 @@
 #   in the same watershed experience similar seasonal flow patterns.
 #
 # Inputs:
-#   - Data/USGS_00060_HUC4.csv - representative USGS gauge for each HUC4
-#   - Data/HILARRI_v1_1/ - provides HUC12 (and thus HUC4) for each plant
+#   - data/USGS_00060_HUC4.csv - representative USGS gauge for each HUC4
+#   - data/HILARRI_v1_1/ - provides HUC12 (and thus HUC4) for each plant
 #   - ORNL EHA database - HUC codes for plants not in HILARRI
 #   - Output_2a_release_fractions.csv - to exclude plants already covered
 #
@@ -35,10 +35,10 @@
 #          Cameron Bracken (cameron.bracken@pnnl.gov)
 #
 # Version History:
-#   v1.0   - Original version
-#   v1.2.1 - Oct 2023 update
-#   v1.3.0 - May 2024 update
-#   v1.4.0 - Jan 2026 update extending through 2024
+#   v1.0   - ST - Original version
+#   v1.2.1 - CB - Oct 2023 update
+#   v1.3.0 - CB - May 2024 update
+#   v1.4.0 - CB - Jan 2026 update extending through 2024
 #
 # Data Sources:
 #   - USGS NWIS: https://waterdata.usgs.gov/nwis
@@ -59,11 +59,11 @@ options(
 start_year = 2001
 end_year = 2024
 
-hilarri_file = "Data/HILARRI_v1_1/HILARRI_v1_1_Public_SubsetHydropowerDams_Plants.csv"
-eha_file = "Data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx"
-release_fractions_file = "Output_2a_release_fractions.csv"
-usgs_huc4_file = "Data/USGS_00060_HUC4.csv"
-output_file = "Output_2b_huc4_fractions.csv"
+hilarri_file = "data/HILARRI_v1_1/HILARRI_v1_1_Public_SubsetHydropowerDams_Plants.csv"
+eha_file = "data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx"
+release_fractions_file = "output/Output_2a_release_fractions.csv"
+usgs_huc4_file = "data/USGS_00060_HUC4.csv"
+output_file = "output/Output_2b_huc4_fractions.csv"
 
 # %% Load HILARRI database
 HILARRI =

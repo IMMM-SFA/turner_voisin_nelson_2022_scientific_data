@@ -1,17 +1,15 @@
 # ==============================================================================
-# Script: 1a_process_eia_spreadsheets.R
-# Project: RectifHyd - Rectified Hydropower Generation Dataset
+# 1a_process_eia_spreadsheets.R
 # ==============================================================================
 #
-# Purpose:
 #   Extract and process monthly hydropower net generation data from EIA-923
 #   (and historical EIA-906/920) spreadsheets. This script filters for
 #   hydropower plants tracked in ORNL's Existing Hydropower Assets (EHA)
 #   database and handles the varying file formats across years (2001-present).
 #
 # Inputs:
-#   - EIA-923 spreadsheets (Data/EIA-923/) - annual generation data by plant
-#   - ORNL EHA database (Data/ORNL_EHAHydro_Plant_*) - plant reference data
+#   - EIA-923 spreadsheets (data/EIA-923/) - annual generation data by plant
+#   - ORNL EHA database (data/ORNL_EHAHydro_Plant_*) - plant reference data
 #
 # Outputs:
 #   - Output_1_EIA_MWh.csv - monthly generation for all EHA plants
@@ -34,10 +32,10 @@
 #          Cameron Bracken (cameron.bracken@pnnl.gov)
 #
 # Version History:
-#   v1.0   - Original version (Sean Turner)
-#   v1.2.1 - Oct 2023 update with EIA data through 2022
-#   v1.3.0 - May 2024 update (2023 EIA data incomplete, not used)
-#   v1.4.0 - Jan 2026 update with EIA data through 2024
+#   v1.0.0 - ST - Original version (Sean Turner)
+#   v1.2.1 - CB - Oct 2023 update with EIA data through 2022 (Cameron Bracken)
+#   v1.3.0 - CB - May 2024 update through 2022 (2023 EIA data was incomplete, not used)
+#   v1.4.0 - CB - Jan 2026 update with EIA data through 2024 (Cameron Bracken)
 #
 # Data Sources:
 #   - EIA-923: https://www.eia.gov/electricity/data/eia923/
@@ -60,40 +58,40 @@ eha_version = "2023"
 eia_years = 2001:2024
 
 eha_files = list(
-  `2021` = "Data/ORNL_EHAHydro_Plant_FY2021/ORNL_EHAHydroPlant_FY2021_revised.xlsx",
-  `2022` = "Data/ORNL_EHAHydro_Plant_FY2022/ORNL_EHAHydro_Plant_FY2022.xlsx",
-  `2023` = "Data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx",
-  `2024` = "Data/ORNL_EHAHydroPlant_PublicFY2024.xlsx"
+  `2021` = "data/ORNL_EHAHydro_Plant_FY2021/ORNL_EHAHydroPlant_FY2021_revised.xlsx",
+  `2022` = "data/ORNL_EHAHydro_Plant_FY2022/ORNL_EHAHydro_Plant_FY2022.xlsx",
+  `2023` = "data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx",
+  `2024` = "data/ORNL_EHAHydroPlant_PublicFY2024.xlsx"
 )
 
 eia_file_patterns = list(
-  `2001` = "Data/EIA-923/f906920_2001/f906920_2001.xls",
-  `2002` = "Data/EIA-923/f906920_2002/f906920_2002.xls",
-  `2003` = "Data/EIA-923/f906920_2003/f906920_2003.xls",
-  `2004` = "Data/EIA-923/f906920_2004/f906920_2004.xls",
-  `2005` = "Data/EIA-923/f906920_2005/f906920_2005.xls",
-  `2006` = "Data/EIA-923/f906920_2006/f906920_2006.xls",
-  `2007` = "Data/EIA-923/f906920_2007/f906920_2007.xls",
-  `2008` = "Data/EIA-923/f923_2008/EIA923 SCHEDULES 2008.xls",
-  `2009` = "Data/EIA-923/f923_2009/EIA923 SCHEDULES 2009.xls",
-  `2010` = "Data/EIA-923/f923_2010/EIA923 SCHEDULES 2010.xls",
-  `2011` = "Data/EIA-923/f923_2011/EIA923 SCHEDULES 2011.xlsx",
-  `2012` = "Data/EIA-923/f923_2012/EIA923 SCHEDULES 2012.xlsx",
-  `2013` = "Data/EIA-923/f923_2013/EIA923 SCHEDULES 2013.xlsx",
-  `2014` = "Data/EIA-923/f923_2014/EIA923 SCHEDULES 2014.xlsx",
-  `2015` = "Data/EIA-923/f923_2015/EIA923 SCHEDULES 2015.xlsx",
-  `2016` = "Data/EIA-923/f923_2016/EIA923 SCHEDULES 2016.xlsx",
-  `2017` = "Data/EIA-923/f923_2017/EIA923 SCHEDULES 2017.xlsx",
-  `2018` = "Data/EIA-923/f923_2018/EIA923 SCHEDULES 2018.xlsx",
-  `2019` = "Data/EIA-923/f923_2019/EIA923 SCHEDULES 2019.xlsx",
-  `2020` = "Data/EIA-923/f923_2020/EIA923 SCHEDULES 2020.xlsx",
-  `2021` = "Data/EIA-923/f923_2021/EIA923_Schedules_2_3_4_5_M_12_2021_Final_Revision.xlsx",
-  `2022` = "Data/EIA-923/f923_2022/EIA923_Schedules_2_3_4_5_M_12_2022_Final.xlsx",
-  `2023` = "Data/EIA-923/f923_2023/EIA923_Schedules_2_3_4_5_M_12_2023_Final_Revision.xlsx",
-  `2024` = "Data/EIA-923/f923_2024/EIA923_Schedules_2_3_4_5_M_12_2024_Final.xlsx"
+  `2001` = "data/EIA-923/f906920_2001/f906920_2001.xls",
+  `2002` = "data/EIA-923/f906920_2002/f906920_2002.xls",
+  `2003` = "data/EIA-923/f906920_2003/f906920_2003.xls",
+  `2004` = "data/EIA-923/f906920_2004/f906920_2004.xls",
+  `2005` = "data/EIA-923/f906920_2005/f906920_2005.xls",
+  `2006` = "data/EIA-923/f906920_2006/f906920_2006.xls",
+  `2007` = "data/EIA-923/f906920_2007/f906920_2007.xls",
+  `2008` = "data/EIA-923/f923_2008/EIA923 SCHEDULES 2008.xls",
+  `2009` = "data/EIA-923/f923_2009/EIA923 SCHEDULES 2009.xls",
+  `2010` = "data/EIA-923/f923_2010/EIA923 SCHEDULES 2010.xls",
+  `2011` = "data/EIA-923/f923_2011/EIA923 SCHEDULES 2011.xlsx",
+  `2012` = "data/EIA-923/f923_2012/EIA923 SCHEDULES 2012.xlsx",
+  `2013` = "data/EIA-923/f923_2013/EIA923 SCHEDULES 2013.xlsx",
+  `2014` = "data/EIA-923/f923_2014/EIA923 SCHEDULES 2014.xlsx",
+  `2015` = "data/EIA-923/f923_2015/EIA923 SCHEDULES 2015.xlsx",
+  `2016` = "data/EIA-923/f923_2016/EIA923 SCHEDULES 2016.xlsx",
+  `2017` = "data/EIA-923/f923_2017/EIA923 SCHEDULES 2017.xlsx",
+  `2018` = "data/EIA-923/f923_2018/EIA923 SCHEDULES 2018.xlsx",
+  `2019` = "data/EIA-923/f923_2019/EIA923 SCHEDULES 2019.xlsx",
+  `2020` = "data/EIA-923/f923_2020/EIA923 SCHEDULES 2020.xlsx",
+  `2021` = "data/EIA-923/f923_2021/EIA923_Schedules_2_3_4_5_M_12_2021_Final_Revision.xlsx",
+  `2022` = "data/EIA-923/f923_2022/EIA923_Schedules_2_3_4_5_M_12_2022_Final.xlsx",
+  `2023` = "data/EIA-923/f923_2023/EIA923_Schedules_2_3_4_5_M_12_2023_Final_Revision.xlsx",
+  `2024` = "data/EIA-923/f923_2024/EIA923_Schedules_2_3_4_5_M_12_2024_Final.xlsx"
 )
 
-output_file = "Output_1_EIA_MWh.csv"
+output_file = "output/Output_1_EIA_MWh.csv"
 
 # %% Load HydroSource EHA data
 hydrosource_EIA =

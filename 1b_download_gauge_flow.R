@@ -10,13 +10,13 @@
 #   statistical imputation.
 #
 # Inputs:
-#   - Data/gauge-inputs/flow_to_EIA_crosswalk.csv - mapping of EIA plant IDs
+#   - data/gauge-inputs/flow_to_EIA_crosswalk.csv - mapping of EIA plant IDs
 #     to gauge stations and data sources
 #   - utilities.R - data retrieval functions for each source
 #
 # Outputs:
-#   - Data/flow/raw/*_flow.csv - raw daily flow data per plant
-#   - Data/flow/proc/flow_all_td.csv - combined processed flow data
+#   - data/flow/raw/*_flow.csv - raw daily flow data per plant
+#   - data/flow/proc/flow_all_td.csv - combined processed flow data
 #
 # Data Sources Supported:
 #   - USGS NWIS (via dataRetrieval package)
@@ -35,17 +35,21 @@
 #   4. [TODO: Describe any QC or gap-filling applied]
 #
 # Notes:
-#   - Flow files are cached; delete Data/flow/raw/ to force re-download
+#   - Flow files are cached; delete data/flow/raw/ to force re-download
 #   - Some sources have rate limits or data availability gaps
 #   - [TODO: Document which plants use which data sources]
 #   - [TODO: Note any manual gauge assignments]
 #
 # Authors: D. Broman (PNNL)
-#          Cameron Bracken (cameron.bracken@pnnl.gov)
+#          C. Bracken (cameron.bracken@pnnl.gov)
 #
 # Version History:
-#   v1.0   - Original version
-#   v1.4.0 - Jan 2026 update extending data through 2024
+#   v1.3.0 - DB, May 2024
+#               - intial version with automated downloading from 8 different sources
+#   v1.4.0 - CB, Jan 2026
+#               - extended the data through 2024
+#               - code cleanup, documentation
+#               - added some caching and updated the plotting
 # ==============================================================================
 source("utilities.R")
 library(missRanger)
@@ -53,18 +57,17 @@ library(tidyverse)
 
 # ===========================================================
 # GLOBAL SETTINGS
-# TODO move to input file
-#- start and end dates for data retrieval (in YYYY-MM-DD format)
+# %% start and end dates for data retrieval (in YYYY-MM-DD format)
 date_start <- "2001-01-01"
 date_end <- "2024-12-31"
-#- output directory
-dir_data <- "Data/flow/"
-#- ResOpsUS time_series_all data directory
-dir_resops <- "Data/ResOpsUS/time_series_all/"
+# %% output directory
+dir_data <- "data/flow/"
+# %% ResOpsUS time_series_all data directory
+dir_resops <- "data/ResOpsUS/time_series_all/"
 # ===========================================================
 
-#- parse station list
-sta_list_path <- "Data/gauge-inputs/flow_to_EIA_crosswalk.csv"
+# %% parse station list
+sta_list_path <- "data/gauge-inputs/flow_to_EIA_crosswalk.csv"
 
 sta_list_raw <- read_csv(sta_list_path)
 
@@ -75,7 +78,7 @@ sta_list_proc <- sta_list_raw %>%
 dir.create(file.path(dir_data, "proc"), showWarnings = F)
 
 # retrieve data from each source and save as file
-#- usgs (updated)
+# %% usgs (updated)
 sta_list_usgsu <- sta_list_proc %>%
   dplyr::filter(
     !is.na(USGS_ID_turbinerelease) |
@@ -100,7 +103,7 @@ for (i in 1:nrow(sta_list_usgsu)) {
     next
   }
 
-  #- identify type
+  # %% identify type
   if (!is.na(row_temp$USGS_ID_update)) {
     site_no_raw <- row_temp$USGS_ID_update
     flow_cat <- "representative"
@@ -116,7 +119,7 @@ for (i in 1:nrow(sta_list_usgsu)) {
     flow_cat <- "turbine"
   }
 
-  #- if multiple sites used
+  # %% if multiple sites used
   if (grepl("\\-|\\+|\\;", site_no_raw)) {
     site_no_list <- unlist(str_split(site_no_raw, "\\-|\\+|\\;"))
     operator <- ifelse(
@@ -134,7 +137,7 @@ for (i in 1:nrow(sta_list_usgsu)) {
       dat_proc <- bind_rows(dat_proc, dat_raw)
     }
 
-    #- if two sites are added or subtracted
+    # %% if two sites are added or subtracted
     if (operator != "join") {
       dat_proc <- dat_proc %>%
         spread(site_no, value) %>%
@@ -148,7 +151,7 @@ for (i in 1:nrow(sta_list_usgsu)) {
           flow_cat = flow_cat
         )
 
-      #- if two sites are joined together
+      # %% if two sites are joined together
     } else {
       dat_proc <- dat_proc %>%
         spread(site_no, value) %>%
@@ -164,7 +167,7 @@ for (i in 1:nrow(sta_list_usgsu)) {
 
     write_csv(dat_proc, flow_fn)
 
-    #- if single site used
+    # %% if single site used
   } else {
     site_no <- str_pad(site_no_raw, width = 8, side = "left", pad = "0")
     dat_raw <- get_usgs(site_no, date_start, date_end)
@@ -179,7 +182,7 @@ for (i in 1:nrow(sta_list_usgsu)) {
   } # end site if else
 } # end usgs update loop
 
-#- cdec
+# %% cdec
 sta_list_cdec <- sta_list_proc %>%
   dplyr::filter(
     alt_source_turbinerelease == "CDEC" | alt_source_totalrelease == "CDEC"
@@ -201,7 +204,7 @@ for (i in 1:nrow(sta_list_cdec)) {
     next
   }
 
-  #- identify type
+  # %% identify type
   if (!is.na(row_temp$alt_ID_totalrelease)) {
     sta_code_raw <- row_temp$alt_ID_totalrelease
     flow_cat <- "total"
@@ -212,7 +215,7 @@ for (i in 1:nrow(sta_list_cdec)) {
     flow_cat <- "turbine"
   }
 
-  #- parse sta code and sens_code
+  # %% parse sta code and sens_code
   sta_code_proc <- unlist(str_split(sta_code_raw, "\\;"))
   sta_code <- sta_code_proc[1]
   sens_code <- sta_code_proc[2]
@@ -235,7 +238,7 @@ for (i in 1:nrow(sta_list_cdec)) {
   write_csv(dat_proc, flow_fn)
 } # end cdec loop
 
-#- rise
+# %% rise
 sta_list_rise <- sta_list_proc %>%
   dplyr::filter(
     alt_source_turbinerelease == "RISE" | alt_source_totalrelease == "RISE"
@@ -257,7 +260,7 @@ for (i in 1:nrow(sta_list_rise)) {
     next
   }
 
-  #- identify type
+  # %% identify type
   if (!is.na(row_temp$alt_ID_totalrelease)) {
     item_id <- row_temp$alt_ID_totalrelease
     flow_cat <- "total"
@@ -279,7 +282,7 @@ for (i in 1:nrow(sta_list_rise)) {
   write_csv(dat_proc, flow_fn)
 } # end rise loop
 
-#- cdss
+# %% cdss
 sta_list_cdss <- sta_list_proc %>%
   dplyr::filter(
     alt_source_turbinerelease == "CDSS" | alt_source_totalrelease == "CDSS"
@@ -301,7 +304,7 @@ for (i in 1:nrow(sta_list_cdss)) {
     next
   }
 
-  #- identify type
+  # %% identify type
   if (!is.na(row_temp$alt_ID_totalrelease)) {
     sta_abb <- row_temp$alt_ID_totalrelease
     flow_cat <- "total"
@@ -323,7 +326,7 @@ for (i in 1:nrow(sta_list_cdss)) {
   write_csv(dat_proc, flow_fn)
 } # end cdss loop
 
-#- pnh
+# %% pnh
 sta_list_pnh <- sta_list_proc %>%
   dplyr::filter(
     alt_source_turbinerelease == "PNH" | alt_source_totalrelease == "PNH"
@@ -345,7 +348,7 @@ for (i in 1:nrow(sta_list_pnh)) {
     next
   }
 
-  #- identify type
+  # %% identify type
   if (!is.na(row_temp$alt_ID_totalrelease)) {
     sta_code_raw <- row_temp$alt_ID_totalrelease
     flow_cat <- "total"
@@ -370,7 +373,7 @@ for (i in 1:nrow(sta_list_pnh)) {
   write_csv(dat_proc, flow_fn)
 } # end pnh loop
 
-#- mbh
+# %% mbh
 sta_list_mbh <- sta_list_proc %>%
   dplyr::filter(
     alt_source_turbinerelease == "MBH" | alt_source_totalrelease == "MBH"
@@ -392,7 +395,7 @@ for (i in 1:nrow(sta_list_mbh)) {
     next
   }
 
-  #- identify type
+  # %% identify type
   if (!is.na(row_temp$alt_ID_totalrelease)) {
     sta_code_raw <- row_temp$alt_ID_totalrelease
     flow_cat <- "total"
@@ -418,7 +421,7 @@ for (i in 1:nrow(sta_list_mbh)) {
   write_csv(dat_proc, flow_fn)
 } # end mbh loop
 
-#- nwd
+# %% nwd
 sta_list_nwd <- sta_list_proc %>%
   dplyr::filter(
     alt_source_turbinerelease == "NWD" | alt_source_totalrelease == "NWD"
@@ -440,7 +443,7 @@ for (i in 1:nrow(sta_list_nwd)) {
     next
   }
 
-  #- identify type
+  # %% identify type
   if (!is.na(row_temp$alt_ID_totalrelease)) {
     item_id_raw <- row_temp$alt_ID_totalrelease
     flow_cat <- "total"
@@ -455,7 +458,7 @@ for (i in 1:nrow(sta_list_nwd)) {
   item_id <- item_id_proc[1]
   units <- item_id_proc[2]
 
-  #- TODO enhance this logic
+  # %% TODO enhance this logic
   dur_code <- ifelse(grepl("1Day", item_id), "D", "I")
 
   dat_raw <- get_nwd(item_id, units, dur_code, date_start, date_end)
@@ -469,7 +472,7 @@ for (i in 1:nrow(sta_list_nwd)) {
   write_csv(dat_proc, flow_fn)
 } # end nwd loop
 
-#- RO
+# %% RO
 sta_list_ro <- sta_list_proc %>%
   dplyr::filter(
     alt_source_turbinerelease == "RO" | alt_source_totalrelease == "RO"
@@ -491,7 +494,7 @@ for (i in 1:nrow(sta_list_ro)) {
     next
   }
 
-  #- identify type
+  # %% identify type
   if (!is.na(row_temp$alt_ID_totalrelease)) {
     grand_id <- row_temp$alt_ID_totalrelease
     flow_cat <- "total"
@@ -516,7 +519,7 @@ for (i in 1:nrow(sta_list_ro)) {
   write_csv(dat_proc, flow_fn)
 } # end ro loop
 
-#- usgs (basins)
+# %% usgs (basins)
 sta_list_usgsb <- sta_list_raw %>%
   dplyr::filter(update_flag == 0, !is.na(USGS_ID))
 
@@ -554,7 +557,7 @@ for (i in 1:nrow(sta_list_usgsb)) {
 # ===========================================================
 # gather data together in a single dataset
 
-#- read in data
+# %% read in data
 dat_flow <- tibble()
 flow_file_list <- list.files(dir_data, pattern = ".csv")
 
@@ -568,12 +571,12 @@ dat_flow =
     .progress = T
   )
 
-#- build spread csv
+# %% build spread csv
 dat_flow_sp <-
   dat_flow %>%
   mutate(EIA_ID = paste0("EIA_", EIA_ID)) %>%
   dplyr::select(date, EIA_ID, value) %>%
-  # CB should be none or very few dupes, when I checed last
+  # CB should be none or very few dupes, when I checked last
   # there was only one dupe:
   # # A tibble: 1 × 3
   #   date       EIA_ID      n
@@ -584,10 +587,10 @@ dat_flow_sp <-
   missRanger()
 # spread(EIA_ID, value, -date)
 
-#- write out spread csv
+# %% write out spread csv
 write_csv(dat_flow_sp, paste0(dir_data, "/proc/flow_all_sp.csv"))
 
-#- write out tidy csv
+# %% write out tidy (long) csv
 dat_flow_imputed_long =
   dat_flow_sp |>
   pivot_longer(-date, names_to = "EIA_ID") |>
@@ -602,7 +605,7 @@ dat_flow_imputed_long =
 dat_flow_imputed_long |>
   write_csv(paste0(dir_data, "/proc/flow_all_td.csv"))
 
-#- create metadata file
+# %% create metadata file
 dat_flow_meta <- dat_flow %>%
   dplyr::select(-date, -value) %>%
   distinct()
@@ -611,8 +614,6 @@ write_csv(dat_flow_meta, paste0(dir_data, "/proc/flow_metadata.csv"))
 
 # ===========================================================
 # diagnostic plots
-dir_diag <- "diag/"
-
 
 multipage_pdf_timeseries_by_group_with_source(
   dat_flow_imputed_long |> rename(datetime = date),
