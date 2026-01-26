@@ -1,7 +1,7 @@
 ---
 title: "RectifHyd v1.4.0 -- Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States"
 format:
-  html:
+  md:
     theme: darkly
     toc: true
     embed-resources: true

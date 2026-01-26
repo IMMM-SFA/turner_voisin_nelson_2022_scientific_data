@@ -1,87 +1,221 @@
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.11584567.svg)](https://doi.org/10.5281/zenodo.11584567)
+# RectifHyd v1.4.0 – Monthly hydropower generation estimates for 1,500
+hydroelectric power plants in the United States
 
-# RectifHyd—monthly generation estimates for 1,500 hydroelectric power plants in the United States
 
-Sean Turner<sup>1</sup>, Nathalie Voisin<sup>2\*</sup>, and Kristian
-Nelson<sup>2</sup>, Cameron Bracken<sup>2\*</sup>
+- [RectifHyd v1.4.0 – Monthly hydropower generation estimates for 1,500](#rectifhyd-v140--monthly-hydropower-generation-estimates-for-1500)
+  - [Overview](#overview)
+  - [New in version v1.4.0](#new-in-version-v140)
+  - [Direct data download](#direct-data-download)
+  - [Using the data](#using-the-data)
+  - [History](#history)
+  - [Reproduce RectifHyd](#reproduce-rectifhyd)
+  - [Contacts](#contacts)
+  - [Related datasets and resources](#related-datasets-and-resources)
+  - [References](#references)
 
-<sup>1 </sup> Oakridge National Laboratory <sup>2 </sup> Pacific
-Northwest National Laboratory
+## Overview
 
-\* Contacts: <turnersw@ornl.gov> <cameron.bracken@pnnl.gov>
-<nathalie.voisin@pnnl.gov>
+This dataset provides a consistent set of monthly hydropower generation
+for the US that reflects the local hydrologic cycle. The US Energy
+Information Administration (EIA) publishes monthly and annual generation
+data at most hydroelectric generation facilities as part of the EIA form
+923. When monthly data is not reported, the agency uses a statistical
+method for disaggregating annual generation data to monthly. This
+approach does not represent the seasonal hydrologic cycle well enough
+for hydropower modeling or energy system studies. The RectifHyd dataset
+was developed to address this issue, it uses measurements of streamflow
+and reservoir outflows to disaggregate annual generation to monthly from
+2001 through the end of 2024 for about 1500 plants in the US.
 
-## Abstract
+## New in version v1.4.0
 
-The U.S. Energy Information Administration conducts an annual survey
-(form EIA-923) to collect, among other variables, annual and monthly net
-generation for more than ten thousand U.S. power plants. Only ~10% of
-the ~1,500 hydroelectric plants included in this regular data release
-come with observations of monthly net generation; the remaining 90% of
-plants are represented with monthly net generation that is imputed using
-a statistical method. The imputation method neglects local hydrology and
-reservoir operations, rendering the monthly generation data unsuitable
-for several research applications. Here we present an alternative
-approach to disaggregate each plant’s reported annual generation using
-historical reservoir releases (~180 plants) or, for the majority of
-cases where reservoir releases are unavailable, river discharge recorded
-downstream of each dam (~1180 plants). We evaluate the approach using
-130 plants for which monthly generation observations are available,
-showing median Kling Gupta Efficiency (KGE) of 0.74, 90% CI \[-0.07,
-0.93\] across plants with observed reservoir release, and KGE of 0.51
-\[-0.28, 0.79\] for cases imputed using a downstream flow gage. The new
-dataset—named RectifHyd—provides a timely alternative to EIA-923 for
-U.S. scale, plant-level, hydropower net generation for analyzing
-within-year hydropower generation behavior and constraining sub-annual
-hydropower availability in power grid operation and expansion models.
+-   The data has been updated through the end of 2024 (previously it
+    only extended through 2022)
+-   The column names have been changed to all lower case
+-   The code has been cleaned up and better documented
+-   The data has been thoroughly QA/QC’d and several bugs from the
+    previous version have been fixed
+-   This release is hosted on PNNL’s DataHub but older versions will
+    still be hosted on Zenodo
+-   The code for this version will be archived with the DataHub release
+    but the repo will not be hosted publicly
 
-## Journal reference
+See the [History](#history) section below for the details about the
+older versions.
 
-Turner, S.W.D., Voisin, N. & Nelson, K. Revised monthly energy
-generation estimates for 1,500 hydroelectric power plants in the United
-States. Sci Data 9, 675 (2022).
-<https://doi.org/10.1038/s41597-022-01748-x>
-
-## Data reference
-
-Turner, S., Voisin, N., Nelson, K., & Bracken, C. (2024). RectifHyd
-(1.3) \[Data set\]. Zenodo. <https://doi.org/10.5281/zenodo.11584567>
-
-### Data download
+## Direct data download
 
 In R:
 
-    readr::read_csv("https://zenodo.org/records/11584567/files/RectifHyd_v1.3.csv")
+``` r
+readr::read_csv("<update>") #or read.csv
+```
 
 In Python:
 
-    import pandas as pd
-    pd.read_csv("https://zenodo.org/records/11584567/files/RectifHyd_v1.3.csv")
+``` python
+import pandas as pd
+pd.read_csv("<update>")
+```
 
-### Reproduce RectifHyd
+## Using the data
+
+The dataset is in tabular csv format with the following columns:
+
+-   `eia_id`: Plant ID used by the Energy Information Administration.
+    Note that some hydropower plants have mutiple eia_ids for reporting
+    purposes, eg. Hoover Dam.
+-   `eha_ptid`: Plant ID from ORNL Existing Hydropower Assets (EHA)
+    database.
+-   `plant`: Plant name.
+-   `state`: State in which the plant is located (two letter
+    abbreviation).
+-   `date`: Date of the first day of the month (YYYY-MM-DD format).
+-   `year`: Year of generation.
+-   `month`: Month of generation.
+-   `monthi`: Numeric month index (1-12).
+-   `nameplate_mw`: Nameplate capacity of the plant in megawatts.
+-   `eia_fraction`: Disaggregation fraction (a.k.a. proportion or
+    weight) computed based on EIA data for annual to monthly
+    disaggregation.
+-   `eia_mwh`: Monthly net energy estimate from EIA-923. A small number
+    of these values are imputed for comparison purposes.
+-   `eia_monthly_imputed`: Flag indicating that a monthly data value was
+    imputed and was originally missing from the EIA 923 data or
+    determined to be erroneous during the QA/QC process. Imputation of
+    monthly EIA generation values was introduced in version 1.3.
+-   `eia_obs_freq`: Denotes the observation frequency noted in EIA-923
+    data, “A”=Annual, “M”=Monthly, “NA”=Missing information, “AM” or
+    “AM/A”=Mixed Annual and Monthly for different reported data.
+-   `rectifhyd_fraction`: Updated disaggregation fraction for annual to
+    monthly generation.
+-   `rectifhyd_mwh`: “RectifHyd” monthly net energy estimate.
+-   `rectifhyd_method`: Denotes data used to disaggregate annual
+    generation (e.g., total_plant_outflow, turbine_release, huc4_flow).
+-   `smoothed`: Flag indicating that a monthly disaggregation fractions
+    for the year were smoothed during the QA/QC process. Smoothing is
+    applied if any monthly generation exceeds the nameplate capacity of
+    a plant or if it exceeds 25% of the annual generation.
+-   `scaled`: Flag indicating that a monthly disaggregation fractions
+    were scaled during the QA/QC process. Scaling is applied only when
+    smoothing is not sufficient to ensure nameplate capacity of a plant
+    is not exceeded or if it exceeds 25% of the annual generation after
+    smoothing. Scaling preserves the monthly generation shape but does
+    not exceed nameplate capacity. Introduced in version 1.3.0.
+-   `use_eia_monthly`: Flag indicating whether to use the original EIA
+    monthly data instead of RectifHyd in tha case that reliable monthly
+    generation data is available.
+-   `recommended_data`: The recomendded data source to use, either
+    “rectifhyd” or “eia” for specific plant/year.
+-   `n_hours`: Number of hours in the month.
+-   `recommended_mwh`: The recommended monthly generation value based on
+    the recommended_data column.
+
+## History
+
+The original RectifHyd disaggregation procedure was conceived by
+Nathalie Voisin and implemented by Sean Turner (now at ORNL) around 2022
+at PNNL and a \[journal paper\][1] detailing the 1.0.0 release, the
+methodology, validation and dataset structure was published in 2023.
+Since then the dataset and codebase has been updated and maintained by
+Cameron Bracken with additions by Daniel Broman. The versions and their
+features are detailed in the table below.
+
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Version</th>
+<th>Release date</th>
+<th>Time coverage</th>
+<th>Disaggregation proxies</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="link%20to%20datahub">1.4.0</a></td>
+<td>Jan 2026</td>
+<td>2001-2024</td>
+<td>Turbine release, total outflow, representative gage data, ResOps,
+HUC4 gage flow</td>
+<td>Extended to 2024, lowercase column names, code cleanup</td>
+</tr>
+<tr>
+<td><a href="https://zenodo.org/records/11584567">1.3.0</a></td>
+<td>Jun 2024</td>
+<td>2001-2022</td>
+<td>Turbine release, total outflow, representative gage data, ResOps,
+HUC4 gage flow</td>
+<td>Expanded sources of proxy flow data and improved handling of missing
+and bad data</td>
+</tr>
+<tr>
+<td><a href="https://zenodo.org/records/10011017">1.2.1</a></td>
+<td>Oct 2023</td>
+<td>2001-2022</td>
+<td>ResOps, HUC4 gage flow</td>
+<td>Bug fix release</td>
+</tr>
+<tr>
+<td><a href="https://zenodo.org/records/8422075">1.2.0</a></td>
+<td>Oct 2023</td>
+<td>2001-2022</td>
+<td>ResOps, HUC4 gage flow</td>
+<td>Extended dataset to 2022</td>
+</tr>
+<tr>
+<td>1.1.0</td>
+<td></td>
+<td>2001-2020</td>
+<td>ResOps, HUC4 gage flow</td>
+<td>1.1.0 was not publicly released</td>
+</tr>
+<tr>
+<td><a href="https://zenodo.org/records/6975363">1.0.1</a></td>
+<td>Aug 2022</td>
+<td>2001-2020</td>
+<td>ResOps, HUC4 gage flow</td>
+<td>Bug fix release</td>
+</tr>
+<tr>
+<td><a href="https://zenodo.org/records/6607825">1.0.0</a></td>
+<td>Jun 2022</td>
+<td>2001-2020</td>
+<td>ResOps, HUC4 gage flow</td>
+<td>Initial release</td>
+</tr>
+</tbody>
+</table>
+
+![](plots/data_source_comparison.png)
+
+## Reproduce RectifHyd
+
+RectifHyd relies on a number of open and/or publicly available datasets.
+The steps for reproducing the dataset from scratch are detailed below.
+Although we would recommend starting from the [input data
+archive](link%20to%20zenodo).
 
 1.  Clone this repo to get all scripts.
-2.  Download each of the following datasets and place in the `data`
-    directory.
+2.  Download the [input data as a
+    bundle](link%20needed%20from%20datahub) for simplcity or
+    alternatively download each of the following datasets and place them
+    in the `data` directory:
 
--   **ResOpsUS**: Steyaert, J., Condon, L., Turner, S. & Voisin, N.
-    (2021). ResOpsUS \[Data set\]. Zenodo.
-    <https://doi.org/10.5281/zenodo.5367383>
--   **EIA-923**: U.S. Energy Information Administration (2023).
-    EIA-923/906/920. \[Data set\]. EIA.
-    <https://www.eia.gov/electricity/data/eia923/> (all spreadsheets
-    2001 - 2022)
--   **HILARRI**: Hansen, C.H., and P.G. Matson. 2021. Hydropower
-    Infrastructure - LAkes, Reservoirs, and Rivers (HILARRI). DOI:
-    10.21951/HILARRI/1781642
--   **Existing Hydropower Assets**: Megan M. Johnson, Shih-Chieh Kao,
-    and Rocio Uria-Martinez. 2023. Existing Hydropower Assets, 2023.
-    HydroSource. Oak Ridge National Laboratory, Oak Ridge, Tennessee,
-    USA. <https://doi.org/10.21951/EHA_FY2023/1972057>
--   **NWIS**: U.S. Geological Survey, 2016, National Water Information
-    System data available on the World Wide Web (USGS Water Data for the
-    Nation), accessed \[September, 2023\] via R package
-    \[<http://waterdata.usgs.gov/nwis/>\].
+-   [ResOpsUS](https://doi.org/10.5281/zenodo.5367383)[2]
+-   [EIA-923](https://www.eia.gov/electricity/data/eia923/)[3] (all
+    spreadsheets 2001 - 2024)
+-   [HILARRI
+    v3](https://hydrosource.ornl.gov/data/datasets/hilarri-v3/)[4]
+-   [Existing Hydropower Assets (EHA)
+    2023](https://doi.org/10.21951/EHA_FY2023/1972057)[5]
 
 1.  Run the following R scripts in the main directory to re-create this
     dataset:
@@ -92,46 +226,88 @@ In Python:
 <col style="width: 82%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Script Name</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td><code>1a. Process EIA spreadsheets.R</code></td>
-<td>Combine each of the last 20 years’ <code>EIA-923</code> data
-releases, extract hydropower net generation, output clean data table as
-.csv</td>
+<tr>
+<td><code>1a_process_eia_spreadsheets.R</code></td>
+<td>Process EIA-923 data releases (2001-2024), extract hydropower net
+generation, output clean data as .csv</td>
 </tr>
-<tr class="even">
-<td><code>1b. Download gauge flow.R</code></td>
-<td>Combine each of the last 20 years’ <code>EIA-923</code> data
-releases, extract hydropower net generation, output clean data table as
-.csv</td>
+<tr>
+<td><code>1b_download_gauge_flow.R</code></td>
+<td>Download daily streamflow and reservoir release data from multiple
+sources (USGS, CDEC, etc.)</td>
 </tr>
-<tr class="odd">
-<td><code>2a Disaggregate using release.R</code></td>
-<td>Prepare data to disaggregate annual hydropower using reservoir
-releases from <code>ResOpsUS</code></td>
+<tr>
+<td><code>2a_disaggregate_using_release.R</code></td>
+<td>Compute monthly fractions using reservoir releases from ResOpsUS and
+gauge-based turbine flow</td>
 </tr>
-<tr class="even">
-<td><code>2b Disaggregate using USGS.R</code></td>
-<td>Prepare data to disaggregate annual hydropower using downstream
-flows</td>
+<tr>
+<td><code>2b_disaggregate_using_usgs.R</code></td>
+<td>Compute monthly disaggregation fractions using HUC4 representative
+downstream flows</td>
 </tr>
-<tr class="odd">
-<td><code>3. Combine and compute new monthly generation.R</code></td>
-<td>Combine flow fraction tables and perform disaggregation of annual to
-monthly flow</td>
+<tr>
+<td><code>3_combine_and_compute_monthly_generation.R</code></td>
+<td>Combine flow-based disaggregation fractions and perform
+disaggregation of annual to monthly generation</td>
 </tr>
-<tr class="even">
-<td><code>4a. Create final file.R</code></td>
-<td>Clean up and prepare the final RectifHyd file</td>
+<tr>
+<td><code>4_create_final_file.R</code></td>
+<td>Clean up and prepare the final versioned RectifHyd file</td>
 </tr>
 </tbody>
 </table>
 
-Enjoy!
+## Contacts
 
-ST | NV | KN | CB
+For questions about the datasets please feel free to contact us:
+
+Version 1.1 through 1.4 - cameron.bracken@pnnl.gov,
+nathalie.voisin@pnnl.gov
+
+Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
+
+## Related datasets and resources
+
+-   [Grid Hydro](link) - PNNL’s home for hydrology and hydropower
+    related resources, including data, code, software packages, models,
+    reports and journal articles.
+-   [B1-data](https://github.com/HydroWIRES-PNNL/B1-data) - An expansion
+    of the RectifHyd dataset that includes weekly generation estimates
+    as well as power generation constraints (min, max, ramping) that is
+    intended for use in grid models such as Production Cost Models
+    (PCMs).
+-   [RectifHydPlus](https://hydrosource.ornl.gov/data/datasets/rectifhydplus_v1-1/) -
+    An alternative dataset created by Sean Turner at ORNL providing
+    monthly hydropower for 593 plants with nameplate capacity \> 10MW,
+    including additional years of monthly data (1980 - 2019) and an
+    additional source of generation data.
+
+## References
+
+[1] Turner, S.W.D., Voisin, N. & Nelson, K. Revised monthly energy
+generation estimates for 1,500 hydroelectric power plants in the United
+States. Sci Data 9, 675 (2022).
+[](https://doi.org/10.1038/s41597-022-01748-x)
+
+[2] Steyaert, J., Condon, L., Turner, S. & Voisin, N. (2021). ResOpsUS
+\[Data set\]. Zenodo. [](https://doi.org/10.5281/zenodo.5367383)
+
+[3] U.S. Energy Information Administration. EIA-923/906/920. \[Data
+set\]. EIA. [](https://www.eia.gov/electricity/data/eia923/) (all
+spreadsheets 2001 - 2024)
+
+[4] Hansen, C.H., et al. Hydropower Infrastructure - LAkes, Reservoirs,
+and Rivers (HILARRI) v3. DOI: 10.21951/HILARRI/1781642
+(https://hydrosource.ornl.gov/data/datasets/hilarri-v3/)
+
+[5] Megan M. Johnson, Shih-Chieh Kao, and Rocio Uria-Martinez. 2023.
+Existing Hydropower Assets, 2023. HydroSource. Oak Ridge National
+Laboratory, Oak Ridge, Tennessee, USA.
+[](https://doi.org/10.21951/EHA_FY2023/1972057)
