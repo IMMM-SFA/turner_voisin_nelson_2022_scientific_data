@@ -1,5 +1,6 @@
 # sys files
 .DS_Store
+./~* # office junk
 # -----------------
 # ---- PYTHON -----
 # -----------------
@@ -170,6 +171,7 @@ libs/
 # Output
 output/output*
 # R
+.Renviron
 .Rhistory
 R/batchrunner/*.pdf
 R/batchrunner/*.csv
@@ -189,3 +191,13 @@ turner_voisin_nelson_2022_scientific_data.Rproj
 
 # Claude Code project documentation (local only)
 CLAUDE.md
+
+# data and output dirs 
+data/*
+old/*
+output/*
+previous_versions/*
+
+# env files which contain api keys
+.Renviron
+.env*
