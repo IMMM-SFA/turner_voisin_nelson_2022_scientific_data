@@ -186,3 +186,6 @@ inst/shinyApp/temp.ini
 inst/shinyApp/test.ini
 packrat/lib*/
 turner_voisin_nelson_2022_scientific_data.Rproj
+
+# Claude Code project documentation (local only)
+CLAUDE.md
