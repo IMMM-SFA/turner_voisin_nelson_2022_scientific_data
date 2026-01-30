@@ -66,9 +66,10 @@ end_year = 2024
 release_fractions_file = "output/Output_2a_release_fractions.csv"
 huc4_fractions_file = "output/Output_2b_huc4_fractions.csv"
 eia_file = "output/Output_1_EIA_MWh.csv"
-output_file = "output/RectifHyd_Q90_Spill_smoothed_update_2024.csv"
+prelim_output_file = "output/RectifHyd_Q90_Spill_smoothed_update_2024.csv"
 combined_data_file = "output/combined_data_with_PNNL_calcs.csv"
 netgen_file = "output/NetGen_provisional_MWh.csv"
+eia_gen_with_imputed_fn = 'data/eia923_with_imputed.csv'
 
 # %% Calculate hours per month for MWh to MW conversion
 hours_per_month =
@@ -156,17 +157,25 @@ month_num = 1:12 |> `names<-`(month.abb)
 # Impute all missing monthly values
 # this is only used to get an estimate of the EIA based monthly fraction
 # flow based disag is preferred
-eia_imputed_values =
-  eia_raw |>
-  select(eia_id, year, nameplate_mw, all_of(month.abb)) |>
-  pivot_longer(-c(eia_id, year, nameplate_mw), names_to = "month") |>
-  mutate(month = month_num[month]) |>
-  pivot_wider(id_cols = c(year, month), names_from = eia_id) |>
-  missRanger() |>
-  pivot_longer(-c(year, month), names_to = "eia_id") |>
-  mutate(month = month.abb[month]) |>
-  pivot_wider(id_cols = c(year, eia_id), names_from = month) |>
-  mutate(netgen_annual = Jan + Feb + Mar + Apr + May + Jun + Jul + Aug + Sep + Oct + Nov + Dec)
+
+if (file.exists(eia_gen_with_imputed_fn)) {
+  eia_imputed_values = read_csv(eia_gen_with_imputed_fn)
+} else {
+  eia_imputed_values =
+    eia_raw |>
+    select(eia_id, year, nameplate_mw, all_of(month.abb)) |>
+    pivot_longer(-c(eia_id, year, nameplate_mw), names_to = "month") |>
+    mutate(month = month_num[month]) |>
+    pivot_wider(id_cols = c(year, month), names_from = eia_id) |>
+    missRanger() |>
+    pivot_longer(-c(year, month), names_to = "eia_id") |>
+    mutate(month = month.abb[month]) |>
+    pivot_wider(id_cols = c(year, eia_id), names_from = month) |>
+    mutate(netgen_annual = Jan + Feb + Mar + Apr + May + Jun + Jul + Aug + Sep + Oct + Nov + Dec)
+
+  write_csv(eia_imputed_values, eia_gen_with_imputed_fn)
+}
+
 
 eia_raw_with_imputed =
   eia_raw |>
@@ -189,9 +198,38 @@ eia_raw_with_imputed =
   mutate(eia_monthly_imputed = ifelse(is.na(eia_mwh), TRUE, FALSE)) |>
   mutate(eia_mwh = eia_mwh_imputed) |>
   group_by(eia_id, year) |>
-  mutate(netgen_annual = ifelse(any(is.na(netgen_annual)), sum(eia_mwh), netgen_annual)) |>
+  mutate(
+    netgen_annual = ifelse(
+      # replace the annual gen if any values were imputed of if it was missing
+      any(is.na(netgen_annual)) | length(which(eia_monthly_imputed)) == 12,
+      sum(eia_mwh),
+      netgen_annual
+    )
+  ) |>
   select(-eia_mwh_imputed, -netgen_annual_computed) |>
   ungroup()
+
+# %%
+ann_check =
+  eia_raw_with_imputed |>
+  left_join(
+    rectifhyd |> select(eia_id, year, month, rf_eia_mwh = eia_mwh, rectifhyd_mwh),
+    by = join_by(eia_id, year, month)
+  ) |>
+  group_by(eia_id, year) |>
+  summarise(
+    n_imputed = length(which(eia_monthly_imputed)),
+    eia_ann_from_mon_raw = sum(eia_mwh, na.rm = T),
+    eia_raw_ann = netgen_annual[1],
+    eia_ann_from_mon_rf_eia = sum(rf_eia_mwh, na.rm = T),
+    rf_ann_from_mon_rf = sum(rectifhyd_mwh, na.rm = T),
+    .groups = 'drop'
+  )
+
+# should return zero rows
+ann_check |> filter((eia_ann_from_mon_raw - eia_raw_ann) > 1 & n_imputed == 0)
+ann_check |> filter((eia_ann_from_mon_rf_eia - eia_raw_ann) > 1 & n_imputed == 0)
+
 
 # %% Prepare EIA data for disaggregation
 eia_data =
@@ -237,6 +275,11 @@ combined_data_with_pnnl_calcs =
           smoothed = FALSE
           scaled = FALSE
           counter = 0
+          max_iter = 50
+
+          # if (x_yr$eia_id[1] == 410 & x_yr$year[1] == 2007) {
+          #   browser()
+          # }
 
           # message(unique(x$eia_id), " ", unique(x_yr$year))
           # We apply a loess smoothing spline to the provisional allocation factors
@@ -301,7 +344,7 @@ combined_data_with_pnnl_calcs =
                 mutate(
                   fraction_smoothed = if_else(fraction_smoothed < 0, 0, fraction_smoothed)
                 ) |>
-                mutate(fraction = fraction_smoothed) |> # / sum(fraction_smoothed)) |>
+                mutate(fraction = fraction_smoothed / sum(fraction_smoothed)) |>
                 select(-mth, -fraction_smoothed) |>
                 mutate(
                   pnnl_mwh = fraction * netgen_annual,
@@ -309,12 +352,17 @@ combined_data_with_pnnl_calcs =
                 )
             }
 
-            if (counter >= 50) {
+            if (counter >= max_iter) {
               # Bail out if the smoothing is taking too long
-              # message("Scaling monthly distribution")
+              warning(
+                "Smoothing failed, scaling used for: ",
+                unique(x_yr$eia_id),
+                " ",
+                unique(x_yr$year)
+              )
               x_yr =
                 x_yr |>
-                mutate(fraction = 1 / 12) |>
+                # mutate(fraction = 1 / 12) |>
                 # Instead of assigning a flat profile, shift the monthly distribution down so the max
                 # is the nameplate capacity, preserving the monthly shape (this happens only rarely)
                 mutate(
@@ -323,13 +371,12 @@ combined_data_with_pnnl_calcs =
                   pnnl_mw = pnnl_mwh / n_hours
                 )
               scaled = TRUE
+              # exit with a warning
+              break
             }
-            if (
-              (!(max_proxy_fraction > max_allowed_fraction) | !np_test) |
-                counter >= 50
-            ) {
-              if (counter > 2) {
-                # message("Counter: ", counter)
+            if (!(max_proxy_fraction > max_allowed_fraction) | !np_test) {
+              if (counter >= max_iter) {
+                stop("Counter hit max_iter, should have bailed out earlier")
               }
               # exit normally, scaling worked or was not needed
               break
@@ -351,7 +398,7 @@ recommended_eia_switch =
 
 
 # %% Create final rectifhyd dataset
-rectifhyd =
+rectifhyd_prelim =
   combined_data_with_pnnl_calcs |>
   ungroup() |>
   mutate(
@@ -379,7 +426,8 @@ rectifhyd =
     eia_monthly_imputed
   ) |>
   arrange(eha_ptid, year, month) |>
-  replace_na(list(rectifhyd_method = "NO FLOW DATA")) |>
+  # dont replace rectifhyd with NA instead just leave it as the eia fraction
+  # replace_na(list(rectifhyd_method = "NO FLOW DATA")) |>
   mutate(
     rectifhyd_mwh = if_else(rectifhyd_method == "NO FLOW DATA", NA_real_, rectifhyd_mwh),
     rectifhyd_fraction = if_else(
@@ -412,17 +460,17 @@ rectifhyd =
 
 
 # %% Print summary and write output
-rectifhyd |>
+rectifhyd_prelim |>
   count(year) |>
   print(n = 30)
 
-rectifhyd |>
-  write_csv(output_file)
+rectifhyd_prelim |>
+  write_csv(prelim_output_file)
 
 write_csv(combined_data_with_pnnl_calcs, combined_data_file)
 
 # %% Diagnostic plots (compare fractions by region)
-read_csv(output_file) |>
+read_csv(prelim_output_file) |>
   filter(
     year == 2020,
     eia_obs_freq != "M"
@@ -465,7 +513,7 @@ ggsave('plots/monthly_disag_allocation_923_compare.pdf', width = 14, height = 8)
 
 # %% Diagnostic: capacity factor heatmap
 
-read_csv(output_file) |>
+read_csv(prelim_output_file) |>
   group_by(eia_id, year) |>
   filter(eia_obs_freq != "M") |>
   mutate(pnnl_mwh = sum(rectifhyd_mwh)) |>

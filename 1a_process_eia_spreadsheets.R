@@ -41,12 +41,22 @@ conflicted::conflicts_prefer(dplyr::filter)
 library(readxl)
 library(tidyverse)
 import::from(janitor, clean_names)
+library(renv)
 
 options(
   readr.show_progress = FALSE,
   readr.show_col_types = FALSE,
   pillar.width = 1000
 )
+
+# %% renv
+## initial setup
+# install.packages('renv')
+# renv::init()
+# vignette('renv')
+# renv::snapshot()
+
+renv::load()
 
 # %% File paths and settings
 eha_version = "2023"
