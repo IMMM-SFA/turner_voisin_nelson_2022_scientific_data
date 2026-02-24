@@ -441,10 +441,11 @@ rectifhyd_prelim =
     use_eia_monthly = ifelse(is.na(use_eia_monthly), FALSE, use_eia_monthly)
   ) |>
   mutate(
-    recommended_data = if_else(
-      use_eia_monthly | rectifhyd_method == "NO FLOW DATA",
-      "EIA-923",
-      "rectifhyd"
+    recommended_data = case_when(
+      use_eia_monthly ~ "EIA-923",
+      rectifhyd_method == "NO FLOW DATA" ~ "EIA-923",
+      is.na(rectifhyd_method) ~ "EIA-923",
+      .default = "rectifhyd"
     )
   ) |>
   mutate(
