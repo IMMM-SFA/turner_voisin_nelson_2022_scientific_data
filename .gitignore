@@ -1,5 +1,6 @@
 # sys files
 .DS_Store
+./~* # office junk
 # -----------------
 # ---- PYTHON -----
 # -----------------
@@ -167,9 +168,8 @@ libs/
 *.kdev4
 *.sdf
 *.suo
-# Output
-output/output*
 # R
+.Renviron
 .Rhistory
 R/batchrunner/*.pdf
 R/batchrunner/*.csv
@@ -186,3 +186,23 @@ inst/shinyApp/temp.ini
 inst/shinyApp/test.ini
 packrat/lib*/
 turner_voisin_nelson_2022_scientific_data.Rproj
+
+# Claude Code project documentation (local only)
+CLAUDE.md
+
+# data and output dirs 
+data/*
+old/*
+output/*
+previous_versions/*
+
+# scratch and temporary files
+Rplots.pdf
+*.zip
+check.py
+diagnostic_missing_recommended_mwh.R
+rectifhyd_v*_annualtotaldiff_above10GWh.csv
+
+# env files which contain api keys
+.Renviron
+.env*
