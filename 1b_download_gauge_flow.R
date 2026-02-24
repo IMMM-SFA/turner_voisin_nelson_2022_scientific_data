@@ -93,7 +93,6 @@ sta_list_usgsu <- sta_list_proc %>%
   )
 
 for (i in 1:nrow(sta_list_usgsu)) {
-  # XXX change back to 1
   row_temp <- sta_list_usgsu[i, ]
 
   message(paste(

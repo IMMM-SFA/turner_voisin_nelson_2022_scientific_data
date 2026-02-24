@@ -11,7 +11,7 @@
 #
 # Inputs:
 #   - data/USGS_00060_HUC4.csv - representative USGS gauge for each HUC4
-#   - data/HILARRI_v1_1/ - provides HUC12 (and thus HUC4) for each plant
+#   - data/HILARRI_v3.csv - provides HUC12 (and thus HUC4) for each plant
 #   - ORNL EHA database - HUC codes for plants not in HILARRI
 #   - Output_2a_release_fractions.csv - to exclude plants already covered
 #
@@ -27,9 +27,8 @@
 #
 # Notes:
 #   - HUC4 method assumes watershed-scale flow patterns apply to all plants
-#   - [TODO: Describe how representative gauges were selected]
-#   - [TODO: Document any HUC4s with poor gauge coverage]
-#   - [TODO: Explain gap-filling logic for missing flow years]
+#   - Representative gauges were manually selected per HUC4 (see USGS_00060_HUC4.csv)
+#   - Missing flow years are filled with climatological monthly averages
 #
 # Authors: Sean Turner (sean.turner@pnnl.gov)
 #          Cameron Bracken (cameron.bracken@pnnl.gov)
@@ -62,7 +61,7 @@ options(
 start_year = 2001
 end_year = 2024
 
-hilarri_file = "data/HILARRI_v1_1/HILARRI_v1_1_Public_SubsetHydropowerDams_Plants.csv"
+hilarri_file = "data/HILARRI_v3.csv"
 eha_file = "data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx"
 release_fractions_file = "output/Output_2a_release_fractions.csv"
 usgs_huc4_file = "data/USGS_00060_HUC4.csv"
@@ -70,7 +69,7 @@ output_file = "output/Output_2b_huc4_fractions.csv"
 
 # %% Load HILARRI database
 hilarri =
-  read_csv(hilarri_file) |>
+  read_csv(hilarri_file, na = '-9999') |>
   filter(!is.na(eha_ptid))
 
 # %% Get huc4 for plants not in HILARRI

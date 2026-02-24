@@ -25,8 +25,6 @@
 #
 # Notes:
 #   - All functions return complete date sequences with NAs for missing data
-#   - [TODO: Document rate limits and API quirks for each source]
-#   - [TODO: Add error handling for failed downloads]
 #
 # Authors: D. Broman (PNNL)
 #          Cameron Bracken (cameron.bracken@pnnl.gov)

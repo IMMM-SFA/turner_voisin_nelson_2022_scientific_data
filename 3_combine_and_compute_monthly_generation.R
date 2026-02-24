@@ -209,26 +209,21 @@ eia_raw_with_imputed =
   select(-eia_mwh_imputed, -netgen_annual_computed) |>
   ungroup()
 
-# %%
+# %% Verify annual totals are consistent after imputation
+# This check compares raw vs imputed annual totals; the rectifhyd comparison
+# requires the final output from script 4 (run separately if needed)
 ann_check =
   eia_raw_with_imputed |>
-  left_join(
-    rectifhyd |> select(eia_id, year, month, rf_eia_mwh = eia_mwh, rectifhyd_mwh),
-    by = join_by(eia_id, year, month)
-  ) |>
   group_by(eia_id, year) |>
   summarise(
     n_imputed = length(which(eia_monthly_imputed)),
     eia_ann_from_mon_raw = sum(eia_mwh, na.rm = T),
     eia_raw_ann = netgen_annual[1],
-    eia_ann_from_mon_rf_eia = sum(rf_eia_mwh, na.rm = T),
-    rf_ann_from_mon_rf = sum(rectifhyd_mwh, na.rm = T),
     .groups = 'drop'
   )
 
 # should return zero rows
 ann_check |> filter((eia_ann_from_mon_raw - eia_raw_ann) > 1 & n_imputed == 0)
-ann_check |> filter((eia_ann_from_mon_rf_eia - eia_raw_ann) > 1 & n_imputed == 0)
 
 
 # %% Prepare EIA data for disaggregation
@@ -310,7 +305,12 @@ combined_data_with_pnnl_calcs =
                 is.na(max_proxy_fraction) |
                 is.na(max_allowed_fraction)
             ) {
-              browser()
+              warning(
+                "Unexpected data for: ",
+                unique(x_yr$eia_id), " ", unique(x_yr$year),
+                " — skipping smoothing"
+              )
+              return(x_yr |> mutate(smoothed = FALSE, scaled = FALSE))
             }
 
             if (max_proxy_fraction > max_allowed_fraction | np_test) {
@@ -427,7 +427,7 @@ rectifhyd_prelim =
   ) |>
   arrange(eha_ptid, year, month) |>
   # dont replace rectifhyd with NA instead just leave it as the eia fraction
-  # replace_na(list(rectifhyd_method = "NO FLOW DATA")) |>
+  replace_na(list(rectifhyd_method = "NO FLOW DATA")) |>
   mutate(
     rectifhyd_mwh = if_else(rectifhyd_method == "NO FLOW DATA", NA_real_, rectifhyd_mwh),
     rectifhyd_fraction = if_else(

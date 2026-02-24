@@ -30,7 +30,6 @@
 #
 # Notes:
 #   - Version comparison plots help identify changes between releases
-#   - [TODO: Document versioning scheme and release notes]
 #
 # Authors: Sean Turner
 #          Cameron Bracken (cameron.bracken@pnnl.gov)
@@ -176,7 +175,7 @@ rectifhyd_long |>
   ggplot() +
   geom_bar(aes(version, percent, fill = recommended_source), stat = 'identity') +
   theme_classic() +
-  theme_sub_legend(position = 'bottom') +
+  theme(legend.position = 'bottom') +
   paletteer::scale_fill_paletteer_d("awtools::mpalette", name = 'Recommended\ndata source') +
   labs(
     y = '% of total data points',
@@ -198,6 +197,6 @@ rectifhyd_long |>
   geom_line(aes(date, total, color = name)) +
   facet_wrap(~state, scales = 'free_y') +
   theme_minimal() +
-  theme_sub_strip(background = element_blank())
+  theme(strip.background = element_blank())
 #last_plot() |> print()
 ggsave('plots/timeseries_comparison_by_state.png', width = 12, height = 12)

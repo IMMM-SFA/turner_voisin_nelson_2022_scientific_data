@@ -168,8 +168,6 @@ libs/
 *.kdev4
 *.sdf
 *.suo
-# Output
-output/output*
 # R
 .Renviron
 .Rhistory
