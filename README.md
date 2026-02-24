@@ -25,7 +25,7 @@ This dataset provides a consistent set of monthly hydropower generation for the 
 - The data has been updated through the end of 2024 (previously it only extended through 2022)
 - The column names have been changed to all lower case
 - The code has been cleaned up and better documented
-- The data has been thoroughly QA/QC'd and several bugs from the previous version have been fixed
+- The data has been QA/QC'd and several bugs from the previous version have been fixed
 - This release is hosted on PNNL's DataHub but older versions will still be hosted on Zenodo
 - The code for this version will be archived with the DataHub release but the repo will not be hosted publicly
 
@@ -217,7 +217,7 @@ Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
 ### Alternative and complementary hydropower datasets
 
 - [RectifHydPlus v1.1](https://hydrosource.ornl.gov/data/datasets/rectifhydplus_v1-1/) -- An alternative monthly hydropower generation dataset created by Sean Turner at ORNL. Covers ~593 plants with nameplate capacity >10 MW from 1980-2019 using additional data sources including DayFlow simulated streamflow, ISTARF reservoir simulation, and direct EIA spreadsheet reading. See [Turner 2025](https://www.nature.com/articles/s41597-025-05323-y).
-- [ORNL Existing Hydropower Assets (EHA)](https://hydrosource.ornl.gov/data/datasets/eha-capacity-factor-plant-database-2005-2024/) -- Comprehensive database of ~2,300 US hydropower plants with nameplate capacity, operating mode, location, and capacity factors.
+- [ORNL Existing Hydropower Assets (EHA)](https://hydrosource.ornl.gov/data/datasets/eha-capacity-factor-plant-database-2005-2024/) -- Database of ~2,300 US hydropower plants with nameplate capacity, operating mode, location, and capacity factors.
 - [HILARRI v3](https://hydrosource.ornl.gov/data/datasets/hilarri-v3/) -- Hydropower Infrastructure - LAkes, Reservoirs, and Rivers database linking hydropower plants to dams, reservoirs, and river reaches. Provides GRanD IDs, NHDPlus COMIDs, and HUC codes.
 - [ResOpsUS](https://doi.org/10.5281/zenodo.5367383) -- Observed reservoir operations (storage, inflow, outflow) for ~700 major US reservoirs (Steyaert et al. 2021). Time series largely cover 1930-2020.
 

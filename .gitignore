@@ -196,6 +196,13 @@ old/*
 output/*
 previous_versions/*
 
+# scratch and temporary files
+Rplots.pdf
+*.zip
+check.py
+diagnostic_missing_recommended_mwh.R
+rectifhyd_v*_annualtotaldiff_above10GWh.csv
+
 # env files which contain api keys
 .Renviron
 .env*
