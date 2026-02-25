@@ -126,26 +126,34 @@ renv::restore()
 
 4. Run the following R scripts in the main directory to re-create this dataset:
 
-| Script Name | Description |
-|-------|------|
-| `1a_process_eia_spreadsheets.R` | Process EIA-923 data releases (2001-2024), extract hydropower net generation, output clean data as .csv |
-| `1b_download_gauge_flow.R` | Download daily streamflow and reservoir release data from multiple sources (USGS, CDEC, RISE, CDSS, PNH, MBH, NWD, ResOpsUS). Flow data is cached locally. |
-| `2a_disaggregate_using_release.R` | Compute monthly fractions using reservoir releases from ResOpsUS and gauge-based turbine/total outflow data (~180 plants) |
-| `2b_disaggregate_using_usgs.R` | Compute monthly disaggregation fractions using HUC4 representative downstream USGS gauge flows (remaining ~1,300 plants) |
-| `3_combine_and_compute_monthly_generation.R` | Combine release-based and HUC4-based disaggregation fractions, perform disaggregation of annual to monthly generation, apply QA/QC smoothing and scaling |
-| `4_create_final_file.R` | Merge disaggregated generation with EIA metadata, apply recommendation logic, produce the final versioned RectifHyd CSV |
+- `1a_process_eia_spreadsheets.R` -- Process EIA-923 data releases (2001-2024), extract hydropower net generation, output clean data as .csv
+- `1b_download_gauge_flow.R` -- Download daily streamflow and reservoir release data from multiple sources (USGS, CDEC, RISE, CDSS, PNH, MBH, NWD, ResOpsUS). Flow data is cached locally.
+- `2a_disaggregate_using_release.R` -- Compute monthly fractions using reservoir releases from ResOpsUS and gauge-based turbine/total outflow data (~180 plants)
+- `2b_disaggregate_using_usgs.R` -- Compute monthly disaggregation fractions using HUC4 representative downstream USGS gauge flows (remaining ~1,300 plants)
+- `3_combine_and_compute_monthly_generation.R` -- Combine release-based and HUC4-based disaggregation fractions, perform disaggregation of annual to monthly generation, apply QA/QC smoothing and scaling
+- `4_create_final_file.R` -- Merge disaggregated generation with EIA metadata, apply recommendation logic, produce the final versioned RectifHyd CSV
 
 
 ## Required input data
 
 The following external datasets must be downloaded and placed in the `data/` directory before running the pipeline:
 
-| Dataset | Version | Description | Location in `data/` | Download |
-|---------|---------|-------------|---------------------|----------|
-| EIA-923 | 2001-2024 | Annual and monthly generation data from EIA Form 923 (and earlier Form 906/920). Download all annual zip files and extract into subdirectories. | `data/EIA-923/` | [EIA-923](https://www.eia.gov/electricity/data/eia923/) |
-| ResOpsUS | v1.0 | Observed reservoir operations (storage, inflow, outflow) for ~700 US reservoirs. Used as a proxy for reservoir release. | `data/ResOpsUS/time_series_all/` | [Zenodo](https://doi.org/10.5281/zenodo.5367383) |
-| HILARRI | v3 | Hydropower Infrastructure - LAkes, Reservoirs, and Rivers database. Provides the mapping between EHA plant IDs and GRanD reservoir IDs, plus HUC codes. | `data/HILARRI_v3.csv` | [HydroSource](https://hydrosource.ornl.gov/data/datasets/hilarri-v3/) |
-| EHA | FY2023 | Existing Hydropower Assets database from ORNL. Provides plant metadata including nameplate capacity, operating mode (Run-of-River vs Storage), state, and HUC codes. | `data/ORNL_EHAHydroPlant_PublicFY2023.xlsx` | [HydroSource](https://doi.org/10.21951/EHA_FY2023/1972057) |
+- **EIA-923** (2001-2024)
+  - Annual and monthly generation data from EIA Form 923 (and earlier Form 906/920). Download all annual zip files and extract into subdirectories.
+  - Location: `data/EIA-923/`
+  - Download: [EIA-923](https://www.eia.gov/electricity/data/eia923/)
+- **ResOpsUS** (v1.0)
+  - Observed reservoir operations (storage, inflow, outflow) for ~700 US reservoirs. Used as a proxy for reservoir release.
+  - Location: `data/ResOpsUS/time_series_all/`
+  - Download: [Zenodo](https://doi.org/10.5281/zenodo.5367383)
+- **HILARRI** (v3)
+  - Hydropower Infrastructure - LAkes, Reservoirs, and Rivers database. Provides the mapping between EHA plant IDs and GRanD reservoir IDs, plus HUC codes.
+  - Location: `data/HILARRI_v3.csv`
+  - Download: [HydroSource](https://hydrosource.ornl.gov/data/datasets/hilarri-v3/)
+- **EHA** (FY2023)
+  - Existing Hydropower Assets database from ORNL. Provides plant metadata including nameplate capacity, operating mode (Run-of-River vs Storage), state, and HUC codes.
+  - Location: `data/ORNL_EHAHydroPlant_PublicFY2023.xlsx`
+  - Download: [HydroSource](https://doi.org/10.21951/EHA_FY2023/1972057)
 
 Additionally, the following files are included in the repository under `data/gauge-inputs/`:
 
@@ -156,15 +164,13 @@ Additionally, the following files are included in the repository under `data/gau
 
 The following data is downloaded automatically by scripts 1b and 2b (and cached locally for subsequent runs):
 
-| Source | Description | API / Package |
-|--------|-------------|---------------|
-| USGS NWIS | Daily mean discharge at ~250 stream gauges | `dataRetrieval` R package |
-| California CDEC | Daily reservoir release/flow for California dams | `cder` R package |
-| Reclamation RISE | Daily flow data from Bureau of Reclamation facilities | RISE REST API |
-| Colorado CDSS | Daily streamflow from Colorado's Decision Support Systems | CDSS REST API |
-| Reclamation PNH | Daily flow from Pacific Northwest Hydromet (Columbia Basin) | Hydromet web service |
-| Reclamation MBH | Daily flow from Missouri Basin Hydromet | Hydromet web service |
-| USACE NWD | Daily flow/release from Army Corps Northwestern Division dams | NWD Dataquery web service |
+- **USGS NWIS** -- Daily mean discharge at ~250 stream gauges (`dataRetrieval` R package)
+- **California CDEC** -- Daily reservoir release/flow for California dams (`cder` R package)
+- **Reclamation RISE** -- Daily flow data from Bureau of Reclamation facilities (RISE REST API)
+- **Colorado CDSS** -- Daily streamflow from Colorado's Decision Support Systems (CDSS REST API)
+- **Reclamation PNH** -- Daily flow from Pacific Northwest Hydromet, Columbia Basin (Hydromet web service)
+- **Reclamation MBH** -- Daily flow from Missouri Basin Hydromet (Hydromet web service)
+- **USACE NWD** -- Daily flow/release from Army Corps Northwestern Division dams (NWD Dataquery web service)
 
 
 ## R package dependencies
@@ -185,15 +191,13 @@ R dependencies are managed with `renv`. After cloning, run `renv::restore()` to 
 
 The original RectifHyd disaggregation procedure was conceived by Nathalie Voisin and implemented by Sean Turner (now at ORNL) around 2022 at PNNL and a journal paper [1] detailing the 1.0.0 release, the methodology, validation and dataset structure was published in 2023. Since then the dataset and codebase has been updated and maintained by Cameron Bracken with additions by Daniel Broman. The versions and their features are detailed in the table below.
 
-| Version | Release date | Time coverage | Disaggregation proxies | Notes |
-| ---- | ---- | ---- | ---- | ---- |
-| [1.4.0](link to datahub) | Jan 2026 | 2001-2024 | Turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow | Extended to 2024, lowercase column names, code cleanup |
-| [1.3.0](https://zenodo.org/records/11584567) | Jun 2024 | 2001-2022 | Turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow | Expanded sources of proxy flow data and improved handling of missing and bad data |
-| [1.2.1](https://zenodo.org/records/10011017) | Oct 2023 | 2001-2022 | ResOps, HUC4 gage flow | Bug fix release |
-| [1.2.0](https://zenodo.org/records/8422075) | Oct 2023 | 2001-2022 | ResOps, HUC4 gage flow | Extended dataset to 2022 |
-| 1.1.0 |  | 2001-2020 | ResOps, HUC4 gage flow | 1.1.0 was not publicly released |
-| [1.0.1](https://zenodo.org/records/6975363) | Aug 2022 | 2001-2020 | ResOps, HUC4 gage flow | Bug fix release |
-| [1.0.0](https://zenodo.org/records/6607825) | Jun 2022 | 2001-2020 | ResOps, HUC4 gage flow | Initial release |
+- **[1.4.0](link to datahub)** (Jan 2026) -- 2001-2024. Proxies: turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow. Extended to 2024, lowercase column names, code cleanup.
+- **[1.3.0](https://zenodo.org/records/11584567)** (Jun 2024) -- 2001-2022. Proxies: turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow. Expanded sources of proxy flow data and improved handling of missing and bad data.
+- **[1.2.1](https://zenodo.org/records/10011017)** (Oct 2023) -- 2001-2022. Proxies: ResOps, HUC4 gage flow. Bug fix release.
+- **[1.2.0](https://zenodo.org/records/8422075)** (Oct 2023) -- 2001-2022. Proxies: ResOps, HUC4 gage flow. Extended dataset to 2022.
+- **1.1.0** -- 2001-2020. Proxies: ResOps, HUC4 gage flow. Not publicly released.
+- **[1.0.1](https://zenodo.org/records/6975363)** (Aug 2022) -- 2001-2020. Proxies: ResOps, HUC4 gage flow. Bug fix release.
+- **[1.0.0](https://zenodo.org/records/6607825)** (Jun 2022) -- 2001-2020. Proxies: ResOps, HUC4 gage flow. Initial release.
 
 ![](plots/data_source_comparison.png)
 
