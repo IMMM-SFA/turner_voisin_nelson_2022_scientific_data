@@ -37,10 +37,13 @@ toc-title: Table of contents
             sources](#streamflow-data-sources){#toc-streamflow-data-sources}
         -   [Tools and
             software](#tools-and-software){#toc-tools-and-software}
-        -   [References](#references){#toc-references}
+        -   [Publications](#publications){#toc-publications}
     -   [License](#license){#toc-license}
     -   [Citation](#citation){#toc-citation}
-    -   [References](#references-1){#toc-references-1}
+    -   [Authors](#authors){#toc-authors}
+    -   [Corresponding
+        authors](#corresponding-authors){#toc-corresponding-authors}
+    -   [References](#references){#toc-references}
 
 # RectifHyd v1.4.0 -- Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States
 
@@ -445,7 +448,7 @@ Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
     retrieving and processing USACE hydropower dam data (used in earlier
     B1-data versions; replaced by direct NWD API calls in v1.4).
 
-### References
+### Publications
 
 -   Turner, S.W.D., Voisin, N. & Nelson, K. (2022). Revised monthly
     energy generation estimates for 1,500 hydroelectric power plants in
@@ -485,6 +488,14 @@ Bracken, C., Broman, D. & Voisin, N. (2026). RectifHyd v1.4.0: Monthly
 hydropower generation estimates for 1,500 hydroelectric power plants in
 the United States (2001-2024)
 [DataHub](https://data.pnl.gov/group/478/nodes/dataset/38450).
+
+## Authors
+
+Cameron Bracken (PNNL), Daniel Broman (PNNL), Nathalie Voisin (PNNL)
+
+## Corresponding authors
+
+cameron.bracken@pnnl.gov, nathalie.voisin@pnnl.gov
 
 ## References
 

@@ -235,7 +235,7 @@ Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
 - [PUDL](https://catalyst.coop/pudl/) -- Public Utility Data Liberation project, providing cleaned and standardized EIA data as Parquet files.
 - [hydrofixr](https://github.com/pnnl/hydrofixr) -- R package for retrieving and processing USACE hydropower dam data (used in earlier B1-data versions; replaced by direct NWD API calls in v1.4).
 
-### References
+### Publications
 
 - Turner, S.W.D., Voisin, N. & Nelson, K. (2022). Revised monthly energy generation estimates for 1,500 hydroelectric power plants in the United States. *Scientific Data* 9, 675. https://doi.org/10.1038/s41597-022-01748-x
 - Bracken, C., Son, Y., Broman, D. et al. GODEEEP-hydro: Historical and projected power system ready hydropower data for the United States. Sci Data 12, 875 (2025). https://doi.org/10.1038/s41597-025-05097-3
@@ -249,6 +249,7 @@ BSD 2-Clause License. See [LICENSE](LICENSE) for full text.
 
 Copyright (c) 2022, Pacific Northwest National Laboratory. All rights reserved.
 
+
 ## Citation
 
 If you use this dataset, please cite:
@@ -258,6 +259,14 @@ Turner, S.W.D., Voisin, N. & Nelson, K. (2022). Revised monthly energy generatio
 and
 
 Bracken, C., Broman, D. & Voisin, N. (2026). RectifHyd v1.4.0: Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States (2001-2024) [DataHub](https://data.pnl.gov/group/478/nodes/dataset/38450).
+
+## Authors 
+
+Cameron Bracken (PNNL), Daniel Broman (PNNL), Nathalie Voisin (PNNL)
+
+## Corresponding authors 
+
+cameron.bracken@pnnl.gov, nathalie.voisin@pnnl.gov
 
 
 ## References
