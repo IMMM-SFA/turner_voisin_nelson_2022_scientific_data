@@ -211,15 +211,11 @@ Several quality control steps are applied after disaggregation:
 
 RectifHyd relies on a number of open and/or publicly available datasets.
 The steps for reproducing the dataset from scratch are detailed below.
-Although we would recommend starting from the [input data
-archive](link%20to%20zenodo).
 
 1.  Clone [this repo](https://code.pnnl.gov/grid-hydro/rectifhyd) to get
     all scripts.
-2.  Download the [input data as a
-    bundle](link%20needed%20from%20datahub) for simplicity or
-    alternatively download each of the following datasets and place them
-    in the `data` directory:
+2.  Download the following datasets and place them in the `data`
+    directory:
     -   [ResOpsUS](https://doi.org/10.5281/zenodo.5367383) \[2\]
     -   [EIA-923](https://www.eia.gov/electricity/data/eia923/) \[3\]
         (all spreadsheets 2001 - 2024)
@@ -227,7 +223,7 @@ archive](link%20to%20zenodo).
         v3](https://hydrosource.ornl.gov/data/datasets/hilarri-v3/)
         \[4\]
     -   [Existing Hydropower Assets (EHA)
-        2023](https://doi.org/10.21951/EHA_FY2023/1972057) \[5\]
+        FY2024](https://doi.org/10.21951/EHA_FY2024/2344934) \[5\]
 3.  Install R dependencies using renv:
 
 ``` r
