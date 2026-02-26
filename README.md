@@ -381,10 +381,11 @@ Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
 
 ### Datasets produced by this project
 
--   [B1-data v1.4](datahub%20link) -- An extension of RectifHyd that
-    adds weekly disaggregation and hydropower operational constraints
-    (p_min, p_max, ADOR). Intended for use in grid models (PCMs/CEMs).
-    B1-data uses RectifHyd as its primary monthly generation input.
+-   [B1-data v1.4](https://data.pnl.gov/group/478/nodes/dataset/38594)
+    -- An extension of RectifHyd that adds weekly disaggregation and
+    hydropower operational constraints (p_min, p_max, ADOR). Intended
+    for use in grid models (PCMs/CEMs). B1-data uses RectifHyd as its
+    primary monthly generation input.
 
 ### Alternative and complementary hydropower datasets
 
@@ -437,9 +438,10 @@ Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
 
 ### Tools and software
 
--   [Grid Hydro](link) -- PNNL's home for hydrology and hydropower
-    related resources, including data, code, software packages, models,
-    reports and journal articles.
+-   [Grid Hydro](https://data.pnl.gov/group/478/nodes/project/37909) --
+    PNNL's home for hydrology and hydropower related resources,
+    including data, code, software packages, models, reports and journal
+    articles.
 -   [PUDL](https://catalyst.coop/pudl/) -- Public Utility Data
     Liberation project, providing cleaned and standardized EIA data as
     Parquet files.
