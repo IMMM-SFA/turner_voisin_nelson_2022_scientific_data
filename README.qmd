@@ -22,7 +22,7 @@ This dataset provides a consistent set of monthly hydropower generation for the 
 - The code has been cleaned up and better documented
 - The data has been QA/QC'd and several bugs from the previous version have been fixed
 - This release is hosted on PNNL's DataHub but older versions will still be hosted on Zenodo
-- The code for this version will be archived with the DataHub release but the repo will not be hosted publicly
+- The code for this version is available at [code.pnnl.gov/grid-hydro/rectifhyd](https://code.pnnl.gov/grid-hydro/rectifhyd) and will be archived with the DataHub release
 
 See the [History](#history) section below for the details about the older versions.
 
@@ -31,14 +31,14 @@ See the [History](#history) section below for the details about the older versio
 In R:
 
 ``` r
-readr::read_csv("<update>") #or read.csv
+readr::read_csv("https://data.pnl.gov/group/478/nodes/data-upload/38451") #or read.csv
 ```
 
 In Python:
 
 ``` python
 import pandas as pd
-pd.read_csv("<update>")
+pd.read_csv("https://data.pnl.gov/group/478/nodes/data-upload/38451")
 ```
 
 ## Using the data
@@ -106,7 +106,7 @@ Several quality control steps are applied after disaggregation:
 
 RectifHyd relies on a number of open and/or publicly available datasets. The steps for reproducing the dataset from scratch are detailed below. Although we would recommend starting from the [input data archive](link to zenodo).
 
-1. Clone this repo to get all scripts.
+1. Clone [this repo](https://code.pnnl.gov/grid-hydro/rectifhyd) to get all scripts.
 2. Download the [input data as a bundle](link needed from datahub) for simplicity or alternatively download each of the following datasets and place them in the `data` directory:
     - [ResOpsUS](https://doi.org/10.5281/zenodo.5367383) [2]
     - [EIA-923](https://www.eia.gov/electricity/data/eia923/) [3] (all spreadsheets 2001 - 2024)
@@ -186,7 +186,7 @@ R dependencies are managed with `renv`. After cloning, run `renv::restore()` to 
 
 The original RectifHyd disaggregation procedure was conceived by Nathalie Voisin and implemented by Sean Turner (now at ORNL) around 2022 at PNNL and a journal paper [1] detailing the 1.0.0 release, the methodology, validation and dataset structure was published in 2023. Since then the dataset and codebase has been updated and maintained by Cameron Bracken with additions by Daniel Broman. The versions and their features are detailed in the table below.
 
-- **[1.4.0](link to datahub)** (Jan 2026) -- 2001-2024. Proxies: turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow. Extended to 2024, lowercase column names, code cleanup.
+- **[1.4.0](https://data.pnl.gov/group/478/nodes/dataset/38450)** (Jan 2026) -- 2001-2024. Proxies: turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow. Extended to 2024, lowercase column names, code cleanup.
 - **[1.3.0](https://zenodo.org/records/11584567)** (Jun 2024) -- 2001-2022. Proxies: turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow. Expanded sources of proxy flow data and improved handling of missing and bad data.
 - **[1.2.1](https://zenodo.org/records/10011017)** (Oct 2023) -- 2001-2022. Proxies: ResOps, HUC4 gage flow. Bug fix release.
 - **[1.2.0](https://zenodo.org/records/8422075)** (Oct 2023) -- 2001-2022. Proxies: ResOps, HUC4 gage flow. Extended dataset to 2022.
@@ -257,7 +257,7 @@ Turner, S.W.D., Voisin, N. & Nelson, K. (2022). Revised monthly energy generatio
 
 and
 
-Bracken, C., Broman, D. & Voisin, N. (2026). RectifHyd v1.4.0: Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States (2001-2024) [](<datahub-link>).
+Bracken, C., Broman, D. & Voisin, N. (2026). RectifHyd v1.4.0: Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States (2001-2024) [DataHub](https://data.pnl.gov/group/478/nodes/dataset/38450).
 
 
 ## References
