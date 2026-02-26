@@ -49,7 +49,7 @@
 #               - Track the data sources better through the pipeline
 #
 # Data Sources:
-#   - HILARRI: https://doi.org/10.21951/HILARRI/1781642
+#   - HILARRI: https://doi.org/10.21951/HILARRI/2474802
 #   - ResOpsUS: https://doi.org/10.5281/zenodo.5893641
 # ==============================================================================
 
@@ -70,7 +70,7 @@ options(
 # resops has some data in 2021 but for the most part it ends in 2020
 output_years = 2001:2024
 
-eha_file = "data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx"
+eha_file = "data/ORNL_EHAHydroPlant_PublicFY2024.xlsx"
 hilarri_file = "data/HILARRI_v3.csv"
 resops_dir = "data/ResOpsUS"
 flow_file = "data/flow/proc/flow_all_td.csv"

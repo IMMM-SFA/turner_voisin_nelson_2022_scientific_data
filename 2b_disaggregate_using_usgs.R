@@ -41,7 +41,7 @@
 #
 # Data Sources:
 #   - USGS NWIS: https://waterdata.usgs.gov/nwis
-#   - HILARRI: https://doi.org/10.21951/HILARRI/1781642
+#   - HILARRI: https://doi.org/10.21951/HILARRI/2474802
 # ==============================================================================
 
 # %% Libraries and options
@@ -62,7 +62,7 @@ start_year = 2001
 end_year = 2024
 
 hilarri_file = "data/HILARRI_v3.csv"
-eha_file = "data/ORNL_EHAHydro_Plant_FY2023_rev/ORNL_EHAHydroPlant_FY2023_rev.xlsx"
+eha_file = "data/ORNL_EHAHydroPlant_PublicFY2024.xlsx"
 release_fractions_file = "output/Output_2a_release_fractions.csv"
 usgs_huc4_file = "data/USGS_00060_HUC4.csv"
 output_file = "output/Output_2b_huc4_fractions.csv"
@@ -112,6 +112,7 @@ plants_to_disag_with_flow =
   mutate(huc4 = substr(huc_12, 1, 4)) |>
   select(eha_ptid, huc4) |>
   bind_rows(additional_huc) |>
+  distinct(eha_ptid, .keep_all = TRUE) |>
   filter(!eha_ptid %in% release_based_cases)
 
 # %% Create year-month sequence
@@ -147,7 +148,7 @@ huc4_average_flows_all =
       ) |>
       mutate(day = day(date), month = month(date, label = TRUE), year = year(date)) |>
       mutate(flow_cfs_q90 = quantile(av_flow_cfs, 0.9, na.rm = TRUE)) |>
-      mutate(flow_cfs_capped = if_else(av_flow_cfs > flow_cfs_q90, flow_cfs_q90, av_flow_cfs)) |>
+      mutate(av_flow_cfs = if_else(av_flow_cfs > flow_cfs_q90, flow_cfs_q90, av_flow_cfs)) |>
       group_by(day, month, year) |>
       summarise(av_flow_cfs = mean(av_flow_cfs, na.rm = TRUE), .groups = "drop") |>
       group_by(month, year) |>

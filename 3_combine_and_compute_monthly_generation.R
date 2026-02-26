@@ -374,7 +374,7 @@ combined_data_with_pnnl_calcs =
               # exit with a warning
               break
             }
-            if (!(max_proxy_fraction > max_allowed_fraction) | !np_test) {
+            if (!(max_proxy_fraction > max_allowed_fraction) & !np_test) {
               if (counter >= max_iter) {
                 stop("Counter hit max_iter, should have bailed out earlier")
               }

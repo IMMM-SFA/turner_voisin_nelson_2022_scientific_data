@@ -59,7 +59,7 @@ options(
 renv::load()
 
 # %% File paths and settings
-eha_version = "2023"
+eha_version = "2024"
 eia_years = 2001:2024
 
 eha_files = list(

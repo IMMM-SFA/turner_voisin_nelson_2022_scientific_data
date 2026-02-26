@@ -67,7 +67,7 @@ prelim_input_file = "output/RectifHyd_Q90_Spill_smoothed_update_2024.csv"
 final_output_file = s("output/RectifHyd_{rf_version}.csv")
 
 # Files for version comparison (adjust paths as needed)
-current_version = "output/RectifHyd_v{rf_version}.csv"
+current_version = s("output/RectifHyd_v{rf_version}.csv")
 past_versions = c(
   "previous_versions/RectifHyd_v1.3.csv",
   "previous_versions/RectifHyd_v1.2.1.csv",
@@ -180,7 +180,7 @@ rectifhyd_long |>
   labs(
     y = '% of total data points',
     x = 'RectifHyd Version',
-    title = 'Recomended data sources in each RectifHyd Version'
+    title = 'Recommended data sources in each RectifHyd Version'
   ) +
   guides(fill = guide_legend(nrow = 4))
 ggsave('plots/data_source_comparison.png', width = 6, height = 6)

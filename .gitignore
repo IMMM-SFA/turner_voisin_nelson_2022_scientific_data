@@ -1,5 +1,10 @@
-# sys files
+# OS files
 .DS_Store
+._*
+.Trashes
+.Spotlight-V100
+.fseventsd
+Thumbs.db
 ./~* # office junk
 # -----------------
 # ---- PYTHON -----
@@ -143,8 +148,6 @@ src/hector-api
 logs/*.*
 *.log
 # OS-specific files
-.DS_Store
-.Trashes
 *.swp
 # Xcode build directories, schemes, and interface state
 *.lock
@@ -187,8 +190,11 @@ inst/shinyApp/test.ini
 packrat/lib*/
 turner_voisin_nelson_2022_scientific_data.Rproj
 
-# Claude Code project documentation (local only)
-CLAUDE.md
+# rendered md files from qmd, some may be force committed
+*.md
+
+# misc dotfiles
+.*
 
 # data and output dirs 
 data/*
@@ -201,7 +207,7 @@ Rplots.pdf
 *.zip
 check.py
 diagnostic_missing_recommended_mwh.R
-rectifhyd_v*_annualtotaldiff_above10GWh.csv
+rectifhyd_v*.csv
 
 # env files which contain api keys
 .Renviron
