@@ -23,11 +23,11 @@
 #   2. Impute missing EIA monthly values. Ghis is only used to get an estimate
 #      of the EIA based monthly fraction, flow based disag is always preferred
 #   3. Do the annual to monthly disag:
-#      a. Use the release based disag fractions if they are available
-#      b. If they exceed the nameplate capacity or 25% of annual generation
-#         then smooth the flow-based fractions to and rescale so the annual total
-#         gen is preserved.
-#   6. The output tracks which values were smoothed, scaled, and imputed
+#      a. Use the release based disag fractions if they are available (falling
+#         back to HUC4 flow for uncovered years such as post-2020 ResOpsUS)
+#      b. If monthly generation exceeds 105% of nameplate capacity, smooth the
+#         flow-based fractions and rescale so annual total gen is preserved.
+#   4. The output tracks which values were smoothed, scaled, and imputed
 #
 #
 # Notes:
@@ -44,6 +44,12 @@
 #               - Clean up code
 #               - Speed up and improve the disag algorithm to better account for
 #                 nameplate capacity and missing data
+#   v1.4.1 - CB - Dec 2026 bug fixes
+#               - Remove arbitrary 0.25 monthly fraction cap (enforce nameplate only)
+#               - Fix scaling-overwrite bug after smoothing loop
+#               - Fall back to HUC4 fractions for uncovered release years (post-2020 ResOpsUS)
+#               - Validate EIA imputation cache and use coalesce() to prevent NA overwrites
+#               - Add deterministic seed for missRanger()
 # ==============================================================================
 
 # %% Libraries and options
@@ -60,19 +66,20 @@ options(
 )
 
 # %% File paths and settings
-start_year = 2001
-end_year = 2024
+start_year <- 2001
+end_year <- 2024
+seed <- 42
 
-release_fractions_file = "output/Output_2a_release_fractions.csv"
-huc4_fractions_file = "output/Output_2b_huc4_fractions.csv"
-eia_file = "output/Output_1_EIA_MWh.csv"
-prelim_output_file = "output/RectifHyd_Q90_Spill_smoothed_update_2024.csv"
-combined_data_file = "output/combined_data_with_PNNL_calcs.csv"
-netgen_file = "output/NetGen_provisional_MWh.csv"
-eia_gen_with_imputed_fn = 'data/eia923_with_imputed.csv'
+release_fractions_file <- "output/Output_2a_release_fractions.csv"
+huc4_fractions_file <- "output/Output_2b_huc4_fractions.csv"
+eia_file <- "output/Output_1_EIA_MWh.csv"
+prelim_output_file <- paste0("output/RectifHyd_Q90_Spill_smoothed_update_", end_year, ".csv")
+combined_data_file <- "output/combined_data_with_PNNL_calcs.csv"
+netgen_file <- "output/NetGen_provisional_MWh.csv"
+eia_gen_with_imputed_fn <- paste0("output/eia923_with_imputed_", start_year, "_", end_year, ".csv")
 
 # %% Calculate hours per month for MWh to MW conversion
-hours_per_month =
+hours_per_month <-
   tibble(
     date = seq(ISOdate(start_year, 1, 1), to = ISOdate(end_year, 12, 31), by = "day")
   ) |>
@@ -89,7 +96,7 @@ hours_per_month =
   mutate(month = factor(month_abb, levels = month.abb)) |>
   select(year, month, n_hours)
 
-year_month_seq =
+year_month_seq <-
   expand.grid(
     year = start_year:end_year,
     month = factor(month.abb, levels = month.abb, ordered = TRUE)
@@ -97,77 +104,67 @@ year_month_seq =
 
 # %% load previously computed disag fractions
 # release-based fractions (preferred where available)
-release_based_fractions = read_csv(release_fractions_file)
+release_based_fractions <- read_csv(release_fractions_file)
 
 # Load HUC4-based fractions (fallback)
-huc4_based_fractions = read_csv(huc4_fractions_file)
+huc4_based_fractions <- read_csv(huc4_fractions_file)
 
 # %% Combine fraction sources
-# Fill out missing years in release based fractions using huc_4 based fractions
-# CB May 2023 We used imputation to fill in this data so this code is obsolete
-# leaving it in as a check, no ids should be printed out, it should always select
-# the gage based proxy
-release_huc4_mix =
+# Prefer release-based fractions for any plant-year with complete 12-month non-NA
+# coverage, and fall back to HUC4-based fractions for uncovered years (including
+# post-2020 ResOpsUS plants) and HUC4-only plants.
+release_complete <-
   release_based_fractions |>
-  group_by(eha_ptid) |>
-  group_split() |>
-  map_dfr(function(plant) {
-    plant |>
-      group_by(year) |>
-      group_split() |>
-      map_dfr(function(yr) {
-        if (!any(is.na(yr[["fraction"]]))) {
-          # browser()
-          return(
-            yr |>
-              mutate(f_type = release_fraction_type) |>
-              select(-release_fraction_type, -release_type)
-          )
-        }
-        message(yr$eha_ptid[1])
+  filter(year %in% start_year:end_year, !is.na(eha_ptid)) |>
+  group_by(eha_ptid, year) |>
+  filter(n() == 12, !any(is.na(fraction))) |>
+  ungroup() |>
+  mutate(f_type = release_fraction_type) |>
+  select(eha_ptid, year, month, fraction, f_type)
 
-        huc4_based_fractions |>
-          filter(
-            year == unique(yr[["year"]]),
-            eha_ptid == unique(yr[["eha_ptid"]])
-          ) |>
-          left_join(yr |> select(-fraction), by = c("eha_ptid", "year", "month")) |>
-          mutate(f_type = "huc4")
-      })
-  })
-
-all_fractions =
+huc4_fallback <-
   huc4_based_fractions |>
-  filter(!(eha_ptid %in% release_huc4_mix[["eha_ptid"]])) |>
+  filter(year %in% start_year:end_year, !is.na(eha_ptid)) |>
+  anti_join(
+    release_complete |> distinct(eha_ptid, year),
+    by = join_by(eha_ptid, year)
+  ) |>
   mutate(f_type = "huc4") |>
-  bind_rows(release_huc4_mix)
+  select(eha_ptid, year, month, fraction, f_type)
+
+all_fractions <- bind_rows(release_complete, huc4_fallback)
 
 # %% Load and impute EIA data
-eia_raw = read_csv(eia_file)
+eia_raw <- read_csv(eia_file)
 
-eia_missing =
-  eia_raw |>
-  pivot_longer(-c(eia_id, eha_ptid, year, plant, state, nameplate_mw, freq, netgen_annual)) |>
-  filter(is.na(value)) |>
-  select(eia_id, eha_ptid, year, month = name) |>
-  mutate(eia_imputed = TRUE)
-
-month_num = 1:12 |> `names<-`(month.abb)
+month_num <- 1:12 |> `names<-`(month.abb)
 
 # Impute all missing monthly values
 # this is only used to get an estimate of the EIA based monthly fraction
 # flow based disag is preferred
+use_cached_imputation <- FALSE
+if (
+  file.exists(eia_gen_with_imputed_fn) &&
+    file.mtime(eia_gen_with_imputed_fn) >= file.mtime(eia_file)
+) {
+  eia_imputed_cached <- read_csv(eia_gen_with_imputed_fn)
+  use_cached_imputation <-
+    setequal(as.numeric(eia_imputed_cached$eia_id), as.numeric(eia_raw$eia_id)) &&
+    setequal(as.integer(eia_imputed_cached$year), as.integer(eia_raw$year))
+}
 
-if (file.exists(eia_gen_with_imputed_fn)) {
-  eia_imputed_values = read_csv(eia_gen_with_imputed_fn)
+if (use_cached_imputation) {
+  message("Using validated cached EIA imputation: ", eia_gen_with_imputed_fn)
+  eia_imputed_values <- eia_imputed_cached
 } else {
-  eia_imputed_values =
+  set.seed(seed)
+  eia_imputed_values <-
     eia_raw |>
     select(eia_id, year, nameplate_mw, all_of(month.abb)) |>
     pivot_longer(-c(eia_id, year, nameplate_mw), names_to = "month") |>
     mutate(month = month_num[month]) |>
     pivot_wider(id_cols = c(year, month), names_from = eia_id) |>
-    missRanger() |>
+    missRanger(num.trees = 100, maxiter = 3, pmm.k = 3, seed = seed) |>
     pivot_longer(-c(year, month), names_to = "eia_id") |>
     mutate(month = month.abb[month]) |>
     pivot_wider(id_cols = c(year, eia_id), names_from = month) |>
@@ -177,7 +174,7 @@ if (file.exists(eia_gen_with_imputed_fn)) {
 }
 
 
-eia_raw_with_imputed =
+eia_raw_with_imputed <-
   eia_raw |>
   pivot_longer(
     cols = -c(eia_id, year, freq, plant, eha_ptid, state, nameplate_mw, netgen_annual),
@@ -196,11 +193,12 @@ eia_raw_with_imputed =
     by = join_by(eia_id, year, month)
   ) |>
   mutate(eia_monthly_imputed = ifelse(is.na(eia_mwh), TRUE, FALSE)) |>
-  mutate(eia_mwh = eia_mwh_imputed) |>
+  mutate(eia_mwh = coalesce(eia_mwh, eia_mwh_imputed)) |>
+  mutate(eia_mwh = if_else(eia_mwh < 0, 0, eia_mwh)) |>
   group_by(eia_id, year) |>
   mutate(
     netgen_annual = ifelse(
-      # replace the annual gen if any values were imputed of if it was missing
+      # replace the annual gen if it was missing or all 12 months were imputed
       any(is.na(netgen_annual)) | length(which(eia_monthly_imputed)) == 12,
       sum(eia_mwh),
       netgen_annual
@@ -212,7 +210,7 @@ eia_raw_with_imputed =
 # %% Verify annual totals are consistent after imputation
 # This check compares raw vs imputed annual totals; the rectifhyd comparison
 # requires the final output from script 4 (run separately if needed)
-ann_check =
+ann_check <-
   eia_raw_with_imputed |>
   group_by(eia_id, year) |>
   summarise(
@@ -227,7 +225,7 @@ ann_check |> filter((eia_ann_from_mon_raw - eia_raw_ann) > 1 & n_imputed == 0)
 
 
 # %% Prepare EIA data for disaggregation
-eia_data =
+eia_data <-
   eia_raw_with_imputed |>
   arrange(year, month) |>
   left_join(hours_per_month, c("year", "month")) |>
@@ -236,7 +234,7 @@ eia_data =
   ungroup()
 
 # %% Perform disaggregation with smoothing
-combined_data_with_pnnl_calcs =
+combined_data_with_pnnl_calcs <-
   eia_data |>
   left_join(all_fractions, by = c("year", "month", "eha_ptid" = "eha_ptid")) |>
   mutate(fraction = if_else(is.na(fraction), eia_fraction, fraction)) |>
@@ -255,7 +253,7 @@ combined_data_with_pnnl_calcs =
     pnnl_mw = pnnl_mwh / n_hours,
     eia_mw = eia_mwh / n_hours,
     max_mwh = nameplate_mw * n_hours,
-    max_frac = max_mwh / netgen_annual
+    max_frac = if_else(netgen_annual > 0, max_mwh / netgen_annual, Inf)
   ) |>
   filter(!state %in% c("AK", "HI")) |>
   group_by(year) |>
@@ -267,130 +265,106 @@ combined_data_with_pnnl_calcs =
       group_split() |>
       map_dfr(
         function(x_yr) {
-          smoothed = FALSE
-          scaled = FALSE
-          counter = 0
-          max_iter = 50
+          smoothed <- FALSE
+          scaled <- FALSE
+          counter <- 0
+          max_iter <- 50
 
-          # if (x_yr$eia_id[1] == 410 & x_yr$year[1] == 2007) {
-          #   browser()
-          # }
-
-          # message(unique(x$eia_id), " ", unique(x_yr$year))
-          # We apply a loess smoothing spline to the provisional allocation factors
-          # (low degree of smoothing; span = 0.2), repeating until generation is more
-          # reasonable with nameplate capacity not exceeded and no monthly factor
-          # greater than 0.25, which would imply a quarter of annual generation
-          # occurring in a single month. This threshold was selected based on an
-          # analysis of existing monthly generating data across observed plants
-          # (0.25 is very rarely exceeded). Final adjusted factors are then multiplied
-          # by observed annual generation to create a rectified set of monthly generation
-          # estimates that sum to observed annual generation at each plant.
+          # Apply loess smoothing (span = 0.2) only when monthly generation exceeds
+          # 105% of nameplate capacity (5% buffer for data error). The legacy 0.25
+          # monthly fraction cap was removed in v1.4.1 to preserve strongly seasonal
+          # hydrologic profiles. If smoothing does not converge within max_iter
+          # (e.g. annual generation exceeds nameplate capacity), scale monthly
+          # generation down so the peak month equals nameplate capacity.
           repeat {
-            max_proxy_fraction <- max(x_yr[["fraction"]])
-            # use 0.25 unless that would exceed the nameplate capacity
-            max_allowed_fraction <- min(max(x_yr[["max_frac"]]), 0.25)
-            # allow a small buffer to account for data error
             np_test <- any(
               x_yr[["pnnl_mw"]] > x_yr[["nameplate_mw"]] * 1.05,
-              na.rm = T
+              na.rm = TRUE
             )
 
-            counter <- counter + 1
-
-            # message(counter)
-            if (
-              nrow(x_yr) < 12 |
-                is.na(np_test) |
-                is.na(max_proxy_fraction) |
-                is.na(max_allowed_fraction)
-            ) {
+            if (nrow(x_yr) < 12 || is.na(np_test)) {
               warning(
                 "Unexpected data for: ",
-                unique(x_yr$eia_id), " ", unique(x_yr$year),
-                " — skipping smoothing"
+                unique(x_yr$eia_id),
+                " ",
+                unique(x_yr$year),
+                " -- skipping smoothing"
               )
               return(x_yr |> mutate(smoothed = FALSE, scaled = FALSE))
             }
 
-            if (max_proxy_fraction > max_allowed_fraction | np_test) {
-              # browser()
-              smoothed <- TRUE
-
-              # if (counter == 1) message("Smoothing fractions")
-
-              # stick together the same year on the back and the front for smoothing
-
-              x_yr =
-                bind_rows(x_yr, x_yr, x_yr) |>
-                mutate(
-                  fraction = ifelse(
-                    fraction > max_allowed_fraction,
-                    max_allowed_fraction,
-                    fraction
-                  )
-                ) %>%
-                mutate(
-                  mth = 1:36,
-                  fraction_smoothed = predict(loess(
-                    fraction ~ mth,
-                    span = 0.2,
-                    data = .
-                  ))
-                ) %>%
-                # ggplot(aes(mth, fraction)) +
-                # geom_line() + geom_line(aes(y = fraction_smoothed), col = "red") + ylim(0, 0.15)
-                .[13:24, ] |>
-                mutate(
-                  fraction_smoothed = if_else(fraction_smoothed < 0, 0, fraction_smoothed)
-                ) |>
-                mutate(fraction = fraction_smoothed / sum(fraction_smoothed)) |>
-                select(-mth, -fraction_smoothed) |>
-                mutate(
-                  pnnl_mwh = fraction * netgen_annual,
-                  pnnl_mw = pnnl_mwh / n_hours
-                )
+            if (!np_test) {
+              break
             }
 
             if (counter >= max_iter) {
-              # Bail out if the smoothing is taking too long
               warning(
                 "Smoothing failed, scaling used for: ",
                 unique(x_yr$eia_id),
                 " ",
                 unique(x_yr$year)
               )
-              x_yr =
-                x_yr |>
-                # mutate(fraction = 1 / 12) |>
-                # Instead of assigning a flat profile, shift the monthly distribution down so the max
-                # is the nameplate capacity, preserving the monthly shape (this happens only rarely)
-                mutate(
-                  pnnl_mw = fraction * netgen_annual / n_hours,
-                  pnnl_mwh = pnnl_mw / max(pnnl_mw) * nameplate_mw * n_hours,
-                  pnnl_mw = pnnl_mwh / n_hours
-                )
-              scaled = TRUE
-              # exit with a warning
-              break
-            }
-            if (!(max_proxy_fraction > max_allowed_fraction) & !np_test) {
-              if (counter >= max_iter) {
-                stop("Counter hit max_iter, should have bailed out earlier")
+              max_mw <- max(x_yr[["pnnl_mw"]], na.rm = TRUE)
+              if (is.finite(max_mw) && max_mw > 0) {
+                x_yr <-
+                  x_yr |>
+                  mutate(
+                    pnnl_mw = pnnl_mw / max_mw * nameplate_mw,
+                    pnnl_mwh = pnnl_mw * n_hours
+                  )
               }
-              # exit normally, scaling worked or was not needed
+              scaled <- TRUE
               break
             }
+
+            smoothed <- TRUE
+            counter <- counter + 1
+
+            # Pad year on both ends for cyclic loess smoothing, capping each month
+            # at its own nameplate-based max_frac
+            x_yr <-
+              bind_rows(x_yr, x_yr, x_yr) |>
+              mutate(
+                fraction = if_else(
+                  fraction > max_frac,
+                  max_frac,
+                  fraction
+                )
+              ) %>%
+              mutate(
+                mth = 1:36,
+                fraction_smoothed = predict(loess(
+                  fraction ~ mth,
+                  span = 0.2,
+                  data = .
+                ))
+              ) %>%
+              .[13:24, ] |>
+              mutate(
+                fraction_smoothed = if_else(fraction_smoothed < 0, 0, fraction_smoothed)
+              ) |>
+              mutate(
+                fraction = if (sum(fraction_smoothed) > 0) {
+                  fraction_smoothed / sum(fraction_smoothed)
+                } else {
+                  rep(1 / n(), n())
+                }
+              ) |>
+              select(-mth, -fraction_smoothed) |>
+              mutate(
+                pnnl_mwh = fraction * netgen_annual,
+                pnnl_mw = pnnl_mwh / n_hours
+              )
           }
 
           return(x_yr |> mutate(smoothed = !!smoothed, scaled = !!scaled))
         },
-        .progress = T
+        .progress = TRUE
       )
   })
 
 # %% Identify plants that should use EIA data
-recommended_eia_switch =
+recommended_eia_switch <-
   combined_data_with_pnnl_calcs |>
   filter(freq == "M") |>
   distinct(year, eia_id) |>
@@ -398,14 +372,11 @@ recommended_eia_switch =
 
 
 # %% Create final rectifhyd dataset
-rectifhyd_prelim =
+# Preserve pnnl_mwh from the smoothing/scaling loop (do NOT recompute from
+# netgen_annual * fraction, which would overwrite scaled values).
+rectifhyd_prelim <-
   combined_data_with_pnnl_calcs |>
   ungroup() |>
-  mutate(
-    pnnl_mwh = netgen_annual * fraction,
-    pnnl_mw = pnnl_mwh / n_hours
-  ) |>
-  left_join(eia_missing, by = join_by(eia_id, eha_ptid, year, month)) |>
   mutate(eia_monthly_imputed = ifelse(is.na(eia_monthly_imputed), FALSE, eia_monthly_imputed)) |>
   select(
     eia_id,
@@ -426,7 +397,7 @@ rectifhyd_prelim =
     eia_monthly_imputed
   ) |>
   arrange(eha_ptid, year, month) |>
-  # dont replace rectifhyd with NA instead just leave it as the eia fraction
+  # Mark plants without flow proxy data as NO FLOW DATA (recommended_data falls back to EIA-923)
   replace_na(list(rectifhyd_method = "NO FLOW DATA")) |>
   mutate(
     rectifhyd_mwh = if_else(rectifhyd_method == "NO FLOW DATA", NA_real_, rectifhyd_mwh),

@@ -9,20 +9,23 @@ format:
     toc: true
 ---
 
-# RectifHyd v1.4.0 -- Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States
+# RectifHyd v1.4.1 -- Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States
 
 ## Overview
 
 This dataset provides a consistent set of monthly hydropower generation for the US that reflects the local hydrologic cycle. The US Energy Information Administration (EIA) publishes monthly and annual generation data at most hydroelectric generation facilities as part of the EIA form 923. When monthly data is not reported, the agency uses a statistical method for disaggregating annual generation data to monthly. This approach does not represent the seasonal hydrologic cycle well enough for hydropower modeling or energy system studies. The RectifHyd dataset was developed to address this issue, it uses measurements of streamflow and reservoir outflows to disaggregate annual generation to monthly from 2001 through the end of 2024 for about 1500 plants in the US.
 
-## New in version v1.4.0
+## New in version v1.4.1
 
-- The data has been updated through the end of 2024 (previously it only extended through 2022)
-- The column names have been changed to all lower case
-- The code has been cleaned up and better documented
-- The data has been QA/QC'd and several bugs from the previous version have been fixed
-- This release is hosted on PNNL's DataHub but older versions will still be hosted on Zenodo
-- The code for this version is available at [code.pnnl.gov/grid-hydro/rectifhyd](https://code.pnnl.gov/grid-hydro/rectifhyd) and will be archived with the DataHub release
+- Bug fix release for the 2001-2024 dataset:
+  - Removed the legacy 0.25 single-month fraction cap during smoothing (enforcing only the physical nameplate capacity limit) to better preserve seasonal hydrologic patterns
+  - Switched post-2020 ResOpsUS plants (106 plants whose ResOpsUS records end in 2020) to fall back to HUC4 USGS gauge flows for 2021-2024 instead of repeating static imputed climatology
+  - Fixed the scaling-overwrite bug in script 3 where scaled monthly generation values were overwritten after the smoothing loop
+  - Fixed stale EIA imputation cache handling and used `coalesce()` so newly added EHA plants cannot have observed EIA values overwritten with `NA`
+  - Clamped negative gauge flows to 0, deduplicated multi-timestamp NWD daily records, and applied the Q90 spill cap to total plant outflow gauges
+  - Fixed `1a` all-`NA` monthly sum-to-zero bug (2022-2024), multi-row `HY` plant summation across all years, and HILARRI `NA` parsing in `2a`/`2b`
+  - Added deterministic random seeds for `missRanger` imputation, date-coverage cache validation, and automated QA assertions in script 4
+  - Repository hygiene: committed `renv.lock`, fixed `data/USGS_00060_HUC4.csv` path casing, tracked `data/gauge-inputs/flow_to_EIA_crosswalk.csv`, and removed stale `readme.txt`
 
 See the [History](#history) section below for the details about the older versions.
 
@@ -61,8 +64,8 @@ The dataset is in tabular csv format with the following columns:
 - `rectifhyd_fraction`: Updated disaggregation fraction for annual to monthly generation.
 - `rectifhyd_mwh`: "RectifHyd" monthly net energy estimate.
 - `rectifhyd_method`: Denotes data used to disaggregate annual generation (e.g., total_plant_outflow, turbine_release, huc4_flow).
-- `smoothed`: Flag indicating that a monthly disaggregation fractions for the year were smoothed during the QA/QC process. Smoothing is applied if any monthly generation exceeds the nameplate capacity of a plant or if it exceeds 25% of the annual generation.
-- `scaled`: Flag indicating that a monthly disaggregation fractions were scaled during the QA/QC process. Scaling is applied only when smoothing is not sufficient to ensure nameplate capacity of a plant is not exceeded or if it exceeds 25% of the annual generation after smoothing. Scaling preserves the monthly generation shape but does not exceed nameplate capacity. Introduced in version 1.3.0.
+- `smoothed`: Flag indicating that monthly disaggregation fractions for the year were smoothed during the QA/QC process. Smoothing is applied if any monthly generation exceeds 105% of the plant's nameplate capacity.
+- `scaled`: Flag indicating that monthly generation was scaled during the QA/QC process. Scaling is applied only when smoothing is not sufficient to keep monthly generation within nameplate capacity. Scaling preserves the monthly generation shape while ensuring peak monthly generation does not exceed nameplate capacity. Introduced in version 1.3.0.
 - `use_eia_monthly`: Flag indicating whether to use the original EIA monthly data instead of RectifHyd in the case that reliable monthly generation data is available.
 - `recommended_data`: The recommended data source to use, either "rectifhyd" or "eia" for specific plant/year.
 - `n_hours`: Number of hours in the month.
@@ -89,15 +92,15 @@ Not all plants have the same quality of flow data available. The following sourc
 1. **Turbine release** -- Direct measurement of water passing through turbines at the dam, providing the best possible proxy for generation. Sourced from USGS NWIS, CDEC, RISE, NWD, CDSS, PNH, or MBH.
 2. **Total plant outflow** -- Measurement of total outflow (turbine + spill) at the dam. Capped at the 90th percentile to reduce the influence of spill events. Sourced from USGS NWIS, ResOpsUS, NWD, or CDEC.
 3. **Representative basin gauge** -- USGS stream gauge downstream of the dam or in the same basin, reflecting similar seasonal patterns. Identified manually via the `flow_to_EIA_crosswalk.csv` mapping.
-4. **ResOpsUS reservoir release** -- Modeled/observed reservoir outflow from the ResOpsUS dataset. Linked via HILARRI's mapping of EHA plant IDs to GRanD reservoir IDs. Note: ResOpsUS data largely ends in 2020; values are imputed beyond that date.
+4. **ResOpsUS reservoir release** -- Modeled/observed reservoir outflow from the ResOpsUS dataset (2001-2020). Linked via HILARRI's mapping of EHA plant IDs to GRanD reservoir IDs. For 2021 onward, plants without gauge proxies fall back to HUC4 watershed flow.
 5. **HUC4 watershed flow** -- Monthly mean discharge from a representative USGS gauge for the 4-digit Hydrologic Unit Code (HUC4) containing the plant. This is the weakest proxy, as it assumes all plants in a watershed follow similar seasonal patterns.
 
 ### QA/QC
 
 Several quality control steps are applied after disaggregation:
 
-- **Smoothing**: If any monthly generation exceeds 25% of the annual total or the plant's nameplate capacity, loess smoothing is applied to the monthly fractions (up to 50 iterations)
-- **Scaling**: If smoothing alone is insufficient, fractions are scaled down to enforce nameplate limits while preserving the overall seasonal shape
+- **Smoothing**: If any monthly generation exceeds 105% of the plant's nameplate capacity, cyclic loess smoothing is applied to the monthly fractions (up to 50 iterations)
+- **Scaling**: If smoothing alone is insufficient, monthly generation is scaled down so the peak month equals nameplate capacity while preserving the seasonal shape
 - **Imputation**: Missing monthly EIA values are imputed using `missRanger` (random forest) across the gauge flow matrix to fill temporal gaps
 - **Recommendation flag**: Each plant-month is flagged with whether to use the RectifHyd estimate or the original EIA monthly value, based on whether the plant reports monthly (EIA preferred) or annually (RectifHyd preferred)
 
@@ -186,6 +189,7 @@ R dependencies are managed with `renv`. After cloning, run `renv::restore()` to 
 
 The original RectifHyd disaggregation procedure was conceived by Nathalie Voisin and implemented by Sean Turner (now at ORNL) around 2022 at PNNL and a journal paper [1] detailing the 1.0.0 release, the methodology, validation and dataset structure was published in 2023. Since then the dataset and codebase has been updated and maintained by Cameron Bracken with additions by Daniel Broman. The versions and their features are detailed in the table below.
 
+- **1.4.1** (Dec 2026) -- 2001-2024. Bug fix release: removed 0.25 monthly fraction cap, added post-2020 ResOpsUS-to-HUC4 fallback, fixed scaling overwrite, stale EIA cache, negative gauge flows, NWD duplicate timestamps, and 2022-2024 all-NA sum-to-zero bug.
 - **[1.4.0](https://data.pnl.gov/group/478/nodes/dataset/38450)** (Jan 2026) -- 2001-2024. Proxies: turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow. Extended to 2024, lowercase column names, code cleanup.
 - **[1.3.0](https://zenodo.org/records/11584567)** (Jun 2024) -- 2001-2022. Proxies: turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow. Expanded sources of proxy flow data and improved handling of missing and bad data.
 - **[1.2.1](https://zenodo.org/records/10011017)** (Oct 2023) -- 2001-2022. Proxies: ResOps, HUC4 gage flow. Bug fix release.
@@ -258,7 +262,7 @@ Turner, S.W.D., Voisin, N. & Nelson, K. (2022). Revised monthly energy generatio
 
 and
 
-Bracken, C., Broman, D. & Voisin, N. (2026). RectifHyd v1.4.0: Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States (2001-2024) [DataHub](https://data.pnl.gov/group/478/nodes/dataset/38450).
+Bracken, C., Broman, D. & Voisin, N. (2026). RectifHyd v1.4.1: Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States (2001-2024) [DataHub](https://data.pnl.gov/group/478/nodes/dataset/38450).
 
 ## Authors 
 

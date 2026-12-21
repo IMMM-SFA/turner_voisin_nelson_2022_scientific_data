@@ -47,6 +47,9 @@
 #               - code cleanup, documentation
 #               - added some caching and updated the plotting
 #               - the data source for each plant is now tracked and exported with the data
+#   v1.4.1 - CB, Dec 2026
+#               - deduplicate raw daily flows before join (fixes NWD duplicate dates)
+#               - clamp negative flows to 0, add deterministic seed, check cache date coverage
 # ==============================================================================
 library(conflicted)
 conflicted::conflicts_prefer(dplyr::filter)
@@ -65,6 +68,7 @@ options(
 # %% start and end dates for data retrieval (in YYYY-MM-DD format)
 date_start <- "2001-01-01"
 date_end <- "2024-12-31"
+seed <- 42
 # %% output directory
 dir_data <- "data/flow/"
 # %% ResOpsUS time_series_all data directory
@@ -101,10 +105,10 @@ for (i in 1:nrow(sta_list_usgsu)) {
     "from USGS"
   ))
 
-  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
+  flow_fn <- paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
-  if (file.exists(flow_fn)) {
-    message("data already exists delete to re-download: ", flow_fn)
+  if (cache_covers_dates(flow_fn, date_end)) {
+    message("data already exists covering ", date_end, "; delete to re-download: ", flow_fn)
     next
   }
 
@@ -202,10 +206,10 @@ for (i in 1:nrow(sta_list_cdec)) {
     "from CDEC"
   ))
 
-  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
+  flow_fn <- paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
-  if (file.exists(flow_fn)) {
-    message("data already exists delete to re-download: ", flow_fn)
+  if (cache_covers_dates(flow_fn, date_end)) {
+    message("data already exists covering ", date_end, "; delete to re-download: ", flow_fn)
     next
   }
 
@@ -258,10 +262,10 @@ for (i in 1:nrow(sta_list_rise)) {
     "from RISE"
   ))
 
-  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
+  flow_fn <- paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
-  if (file.exists(flow_fn)) {
-    message("data already exists delete to re-download: ", flow_fn)
+  if (cache_covers_dates(flow_fn, date_end)) {
+    message("data already exists covering ", date_end, "; delete to re-download: ", flow_fn)
     next
   }
 
@@ -302,10 +306,10 @@ for (i in 1:nrow(sta_list_cdss)) {
     "from CDSS"
   ))
 
-  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
+  flow_fn <- paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
-  if (file.exists(flow_fn)) {
-    message("data already exists delete to re-download: ", flow_fn)
+  if (cache_covers_dates(flow_fn, date_end)) {
+    message("data already exists covering ", date_end, "; delete to re-download: ", flow_fn)
     next
   }
 
@@ -346,10 +350,10 @@ for (i in 1:nrow(sta_list_pnh)) {
     "from Columbia-Pacific Northwest Hydromet"
   ))
 
-  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
+  flow_fn <- paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
-  if (file.exists(flow_fn)) {
-    message("data already exists delete to re-download: ", flow_fn)
+  if (cache_covers_dates(flow_fn, date_end)) {
+    message("data already exists covering ", date_end, "; delete to re-download: ", flow_fn)
     next
   }
 
@@ -393,10 +397,10 @@ for (i in 1:nrow(sta_list_mbh)) {
     "from Missouri Basin Hydromet"
   ))
 
-  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
+  flow_fn <- paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
-  if (file.exists(flow_fn)) {
-    message("data already exists delete to re-download: ", flow_fn)
+  if (cache_covers_dates(flow_fn, date_end)) {
+    message("data already exists covering ", date_end, "; delete to re-download: ", flow_fn)
     next
   }
 
@@ -441,10 +445,10 @@ for (i in 1:nrow(sta_list_nwd)) {
     "from NWD Dataquery"
   ))
 
-  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
+  flow_fn <- paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
-  if (file.exists(flow_fn)) {
-    message("data already exists delete to re-download: ", flow_fn)
+  if (cache_covers_dates(flow_fn, date_end)) {
+    message("data already exists covering ", date_end, "; delete to re-download: ", flow_fn)
     next
   }
 
@@ -492,10 +496,10 @@ for (i in 1:nrow(sta_list_ro)) {
     "from ResOpsUS"
   ))
 
-  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
+  flow_fn <- paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
-  if (file.exists(flow_fn)) {
-    message("data already exists delete to re-download: ", flow_fn)
+  if (cache_covers_dates(flow_fn, date_end)) {
+    message("data already exists covering ", date_end, "; delete to re-download: ", flow_fn)
     next
   }
 
@@ -537,10 +541,10 @@ for (i in 1:nrow(sta_list_usgsb)) {
     "from USGS"
   ))
 
-  flow_fn = paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
+  flow_fn <- paste0(dir_data, "/raw/", row_temp$eia_id, "_flow.csv")
 
-  if (file.exists(flow_fn)) {
-    message("data already exists delete to re-download: ", flow_fn)
+  if (cache_covers_dates(flow_fn, date_end)) {
+    message("data already exists covering ", date_end, "; delete to re-download: ", flow_fn)
     next
   }
 
@@ -566,37 +570,43 @@ for (i in 1:nrow(sta_list_usgsb)) {
 dat_flow <- tibble()
 flow_file_list <- list.files(file.path(dir_data, 'raw'), pattern = ".csv", full.names = T)
 
-dat_flow =
+dat_flow <-
   flow_file_list |>
   map_dfr(
     \(flow_file) {
       read_csv(flow_file, show_col_types = FALSE) |>
-        mutate(data_id = as.character(data_id))
+        mutate(
+          date = as.Date(date),
+          data_id = as.character(data_id)
+        )
     },
     .progress = T
-  )
+  ) |>
+  filter(date >= as.Date(date_start), date <= as.Date(date_end)) |>
+  # Deduplicate repeated calendar dates (e.g. NWD 1Day multi-timestamp records)
+  # and clamp negative gauge/difference flows to 0
+  group_by(date, eia_id, source, data_id, flow_cat) |>
+  summarise(
+    value = if (all(is.na(value))) NA_real_ else mean(value, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  distinct(date, eia_id, .keep_all = TRUE) |>
+  mutate(value = if_else(value < 0, 0, value))
 
 # %% build spread csv
+set.seed(seed)
 dat_flow_sp <-
-  dat_flow %>%
-  mutate(eia_id = paste0("EIA_", eia_id)) %>%
-  dplyr::select(date, eia_id, value) %>%
-  # CB should be none or very few dupes, when I checked last
-  # there was only one dupe:
-  # # A tibble: 1 × 3
-  #   date       eia_id      n
-  #   <date>     <chr>   <int>
-  # 1 2024-10-30 EIA_516     2
-  distinct(date, eia_id, .keep_all = T) |>
+  dat_flow |>
+  mutate(eia_id = paste0("EIA_", eia_id)) |>
+  dplyr::select(date, eia_id, value) |>
   pivot_wider(id_cols = date, names_from = eia_id) |>
-  missRanger()
-# spread(eia_id, value, -date)
+  missRanger(num.trees = 100, maxiter = 3, pmm.k = 3, seed = seed)
 
 # %% write out spread csv
 write_csv(dat_flow_sp, paste0(dir_data, "/proc/flow_all_sp.csv"))
 
 # %% write out tidy (long) csv
-dat_flow_imputed_long =
+dat_flow_imputed_long <-
   dat_flow_sp |>
   pivot_longer(-date, names_to = "eia_id") |>
   mutate(eia_id = gsub("EIA_", "", eia_id) |> as.numeric()) |>

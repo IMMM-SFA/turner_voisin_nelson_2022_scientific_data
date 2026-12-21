@@ -47,6 +47,10 @@
 #               - Update to HILARRI v3
 #               - Code cleanup
 #               - Track the data sources better through the pipeline
+#   v1.4.1 - CB - Dec 2026 bug fixes
+#               - Fix HILARRI NA parsing, drop NA eha_ptid rows, preserve multi-powerhouse dams
+#               - Restrict ResOpsUS to 2001-2020 so post-2020 years fall back to HUC4 flow
+#               - Clamp negative gauge flows and apply Q90 spill cap to total plant outflow
 #
 # Data Sources:
 #   - HILARRI: https://doi.org/10.21951/HILARRI/2474802
@@ -67,44 +71,44 @@ options(
 )
 
 # %% File paths and settings
-# resops has some data in 2021 but for the most part it ends in 2020
-output_years = 2001:2024
+# ResOpsUS largely ends in 2020; restrict ResOpsUS to 2001-2020 so 2021+ falls back to HUC4
+output_years <- 2001:2024
+resops_years <- intersect(output_years, 2001:2020)
+seed <- 42
 
-eha_file = "data/ORNL_EHAHydroPlant_PublicFY2024.xlsx"
-hilarri_file = "data/HILARRI_v3.csv"
-resops_dir = "data/ResOpsUS"
-flow_file = "data/flow/proc/flow_all_td.csv"
-output_file = "output/Output_2a_release_fractions.csv"
-plot_file = "plots/resops.png"
+eha_file <- "data/ORNL_EHAHydroPlant_PublicFY2024.xlsx"
+hilarri_file <- "data/HILARRI_v3.csv"
+resops_dir <- "data/ResOpsUS"
+flow_file <- "data/flow/proc/flow_all_td.csv"
+output_file <- "output/Output_2a_release_fractions.csv"
+plot_file <- "plots/resops.png"
 
 # %% Load EHA data to map EIA ID to EHA ID
-eha =
+eha <-
   readxl::read_xlsx(eha_file, sheet = "Operational") |>
   select(eia_id = EIA_PtID, eha_ptid = EHA_PtID) |>
-  filter(!is.na(eia_id))
+  mutate(eia_id = as.integer(eia_id)) |>
+  filter(!is.na(eia_id)) |>
+  filter(!eia_id %in% (pick(everything()) |> filter(duplicated(eia_id)) |> pull(eia_id)))
 
 # %% Load HILARRI data
-hilarri =
-  read_csv(hilarri_file, na = '-9999') |>
+hilarri <-
+  read_csv(hilarri_file, na = c("", "NA", "-9999")) |>
   drop_na(grand_id, eha_ptid) |>
-  mutate(grand_id = as.character(grand_id)) |>
-  # CB added this to prevent a many-to-many join,
-  # HILARRI has multiple plants per grand_id due to mutiple powerhouses,
-  # we dont want to remove them since it has some really big projects
-  # like dworshak and hoover, will this cause issues elsewhere?
-  distinct(grand_id, .keep_all = TRUE)
+  mutate(grand_id = as.character(grand_id))
 
-grand_to_eha =
+grand_to_eha <-
   hilarri |>
-  select(eha_ptid, grand_id)
+  select(eha_ptid, grand_id) |>
+  distinct(eha_ptid, .keep_all = TRUE)
 
-grand_in_ResOpsUS =
+grand_in_ResOpsUS <-
   list.files(file.path(resops_dir, "time_series_all")) |>
   substr(10, nchar(list.files(file.path(resops_dir, "time_series_all"))) - 4) |>
   as.integer()
 
 # %% Pull in ResOpsUS release data
-resops_release_data =
+resops_release_data <-
   grand_to_eha |>
   pull(grand_id) |>
   unique() |>
@@ -114,13 +118,13 @@ resops_release_data =
         return(tibble())
       }
 
-      release_data =
+      release_data <-
         read_reservoir_data(USRDATS_path = resops_dir, dam_id = grand) |>
         mutate(
           year = year(date),
           month = month(date)
         ) |>
-        filter(year %in% output_years) |>
+        filter(year %in% resops_years) |>
         mutate(r_cumecs_Q90 = quantile(r_cumecs, 0.9, na.rm = TRUE)) |>
         # TODO find a better way to do this
         mutate(r_cumecs_capped = if_else(r_cumecs > r_cumecs_Q90, r_cumecs_Q90, r_cumecs)) |>
@@ -131,10 +135,10 @@ resops_release_data =
           .groups = "drop"
         )
 
-      release_data_full_period =
+      release_data_full_period <-
         expand.grid(
           month = 1:12,
-          year = output_years
+          year = resops_years
         ) |>
         left_join(release_data, by = c("month", "year"))
 
@@ -149,11 +153,12 @@ resops_release_data =
   ) |>
   bind_rows()
 
-# %% Impute missing data
-resops_release_fraction_filled =
+# %% Impute missing data (internal gaps within 2001-2020 only)
+set.seed(seed)
+resops_release_fraction_filled <-
   resops_release_data |>
   pivot_wider(id_cols = c(month, year), names_from = grand_id, values_from = av_release_cumecs) |>
-  missRanger() |>
+  missRanger(seed = seed) |>
   pivot_longer(-c(year, month), names_to = "grand_id", values_to = "fraction") |>
   group_by(grand_id, year) |>
   mutate(fraction = fraction / sum(fraction)) |>
@@ -169,11 +174,12 @@ resops_release_fraction_filled =
     by = join_by(month, year, grand_id)
   ) |>
   ungroup() |>
-  left_join(hilarri, by = "grand_id") |>
+  left_join(grand_to_eha, by = "grand_id", relationship = "many-to-many") |>
+  filter(!is.na(eha_ptid)) |>
   select(eha_ptid, year, month, fraction, imputed)
 
 # %% Diagnostic plot showing imputed data
-p_resops =
+p_resops <-
   resops_release_fraction_filled |>
   mutate(date = ISOdate(year, month, 1)) |>
   ggplot() +
@@ -194,12 +200,21 @@ p_resops
 ggsave(plot_file, p_resops, width = 16, height = 12)
 
 # %% Load gauge-based release data
-gauge_flow_fraction =
+gauge_flow_fraction <-
   read_csv(flow_file) |>
   mutate(
     year = year(date),
-    month = month(date)
+    month = month(date),
+    value = if_else(value < 0, 0, value)
   ) |>
+  filter(year %in% output_years) |>
+  # Cap total plant outflow at Q90 to reduce influence of spill events
+  group_by(eia_id) |>
+  mutate(
+    q90 = quantile(value, 0.9, na.rm = TRUE),
+    value = if_else(flow_cat == "total" & value > q90, q90, value)
+  ) |>
+  ungroup() |>
   group_by(eia_id, year, month, release_type = flow_cat) |>
   summarise(value = mean(value, na.rm = TRUE), .groups = "drop") |>
   group_by(eia_id, year) |>
@@ -211,6 +226,7 @@ gauge_flow_fraction =
   ) |>
   ungroup() |>
   left_join(eha, by = "eia_id") |>
+  filter(!is.na(eha_ptid)) |>
   select(eha_ptid, release_type, year, month, fraction) |>
   mutate(
     release_type = case_when(
@@ -223,7 +239,7 @@ gauge_flow_fraction =
   )
 
 # %% Combine release fractions (prefer gauge-based over ResOpsUS)
-release_based_fractions =
+release_based_fractions <-
   gauge_flow_fraction |>
   full_join(
     resops_release_fraction_filled |> select(-imputed),
@@ -245,13 +261,15 @@ release_based_fractions =
     )
   ) |>
   select(-fraction_release, -fraction_resops) |>
+  filter(!is.na(eha_ptid)) |>
   group_by(eha_ptid, year) |>
   # fix for a year of all 0 fractions
   mutate(
     fraction = if_else(fraction == 0, 0.005, fraction),
     fraction = fraction / sum(fraction),
     month = month.abb[month]
-  )
+  ) |>
+  ungroup()
 
 # %% Write output
 release_based_fractions |>
