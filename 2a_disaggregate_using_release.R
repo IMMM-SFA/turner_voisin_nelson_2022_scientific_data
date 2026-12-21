@@ -51,6 +51,7 @@
 #               - Fix HILARRI NA parsing, drop NA eha_ptid rows, preserve multi-powerhouse dams
 #               - Restrict ResOpsUS to 2001-2020 so post-2020 years fall back to HUC4 flow
 #               - Clamp negative gauge flows and apply Q90 spill cap to total plant outflow
+#   v1.5.0 - CB - Dec 2026 final release extending through 2025
 #
 # Data Sources:
 #   - HILARRI: https://doi.org/10.21951/HILARRI/2474802
@@ -72,7 +73,7 @@ options(
 
 # %% File paths and settings
 # ResOpsUS largely ends in 2020; restrict ResOpsUS to 2001-2020 so 2021+ falls back to HUC4
-output_years <- 2001:2024
+output_years <- 2001:2025
 resops_years <- intersect(output_years, 2001:2020)
 seed <- 42
 

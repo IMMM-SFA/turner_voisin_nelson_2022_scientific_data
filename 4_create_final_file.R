@@ -43,6 +43,7 @@
 #               - Add more diagnostic plots
 #   v1.4.1 - CB - Dec 2026 bug fix release (2001-2024)
 #               - Fix annual sum check, state comparison plot filter, add QA assertions
+#   v1.5.0 - CB - Dec 2026 final release extending through 2025
 # ==============================================================================
 
 # %% Libraries
@@ -62,8 +63,8 @@ options(
 )
 
 # %%
-rf_version <- "v1.4.1"
-end_year <- 2024
+rf_version <- "v1.5.0"
+end_year <- 2025
 
 # %% File paths and settings
 prelim_input_file <- s("output/RectifHyd_Q90_Spill_smoothed_update_{end_year}.csv")
@@ -71,6 +72,7 @@ final_output_file <- s("output/RectifHyd_{rf_version}.csv")
 
 # Files for version comparison (adjust paths as needed)
 past_versions <- c(
+  "previous_versions/RectifHyd_v1.4.1.csv",
   "previous_versions/RectifHyd_v1.4.0.csv",
   "previous_versions/RectifHyd_v1.3.csv",
   "previous_versions/RectifHyd_v1.2.1.csv",

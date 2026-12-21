@@ -40,6 +40,7 @@
 #   v1.4.0 - CB - Jan 2026 update extending through 2024
 #   v1.4.1 - CB - Dec 2026 bug fixes (HILARRI NA parsing, HUC4 padding, partial-period
 #                 release fallback for post-2020 ResOpsUS, safe month join, local cache)
+#   v1.5.0 - CB - Dec 2026 final release extending through 2025
 #
 # Data Sources:
 #   - USGS NWIS: https://waterdata.usgs.gov/nwis
@@ -62,7 +63,7 @@ options(
 
 # %% File paths and settings
 start_year <- 2001
-end_year <- 2024
+end_year <- 2025
 
 hilarri_file <- "data/HILARRI_v3.csv"
 eha_file <- "data/ORNL_EHAHydroPlant_PublicFY2024.xlsx"

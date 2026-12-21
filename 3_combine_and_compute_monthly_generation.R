@@ -50,6 +50,7 @@
 #               - Fall back to HUC4 fractions for uncovered release years (post-2020 ResOpsUS)
 #               - Validate EIA imputation cache and use coalesce() to prevent NA overwrites
 #               - Add deterministic seed for missRanger()
+#   v1.5.0 - CB - Dec 2026 final release extending through 2025
 # ==============================================================================
 
 # %% Libraries and options
@@ -67,7 +68,7 @@ options(
 
 # %% File paths and settings
 start_year <- 2001
-end_year <- 2024
+end_year <- 2025
 seed <- 42
 
 release_fractions_file <- "output/Output_2a_release_fractions.csv"

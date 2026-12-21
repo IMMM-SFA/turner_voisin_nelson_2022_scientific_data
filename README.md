@@ -2,12 +2,12 @@
 toc-title: Table of contents
 ---
 
-- [RectifHyd v1.4.1 -- Monthly hydropower generation estimates for 1,500
+- [RectifHyd v1.5.0 -- Monthly hydropower generation estimates for 1,500
   hydroelectric power plants in the United
-  States](#rectifhyd-v1.4.1-monthly-hydropower-generation-estimates-for-1500-hydroelectric-power-plants-in-the-united-states){#toc-rectifhyd-v1.4.1-monthly-hydropower-generation-estimates-for-1500-hydroelectric-power-plants-in-the-united-states}
+  States](#rectifhyd-v1.5.0-monthly-hydropower-generation-estimates-for-1500-hydroelectric-power-plants-in-the-united-states){#toc-rectifhyd-v1.5.0-monthly-hydropower-generation-estimates-for-1500-hydroelectric-power-plants-in-the-united-states}
   - [Overview](#overview){#toc-overview}
   - [New in version
-    v1.4.1](#new-in-version-v1.4.1){#toc-new-in-version-v1.4.1}
+    v1.5.0](#new-in-version-v1.5.0){#toc-new-in-version-v1.5.0}
   - [Direct data
     download](#direct-data-download){#toc-direct-data-download}
   - [Using the data](#using-the-data){#toc-using-the-data}
@@ -44,7 +44,14 @@ toc-title: Table of contents
     authors](#corresponding-authors){#toc-corresponding-authors}
   - [References](#references){#toc-references}
 
-# RectifHyd v1.4.1 -- Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States
+# RectifHyd v1.5.0 -- Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States
+
+> **Final release notice:** Version 1.5.0 (2001-2025) is expected to be
+> the final release of RectifHyd. Future US hydropower generation
+> disaggregation development is moving to **BARD** (Bayesian
+> Annual-to-Monthly/Weekly Regional Disaggregation), which addresses
+> structural limitations in RectifHyd's flow-proxy smoothing and
+> flat-profile fallback behavior.
 
 ## Overview
 
@@ -58,35 +65,26 @@ approach does not represent the seasonal hydrologic cycle well enough
 for hydropower modeling or energy system studies. The RectifHyd dataset
 was developed to address this issue, it uses measurements of streamflow
 and reservoir outflows to disaggregate annual generation to monthly from
-2001 through the end of 2024 for about 1500 plants in the US.
+2001 through the end of 2025 for about 1500 plants in the US.
 
-## New in version v1.4.1
+## New in version v1.5.0
 
-- Bug fix release for the 2001-2024 dataset:
+- Extended the dataset through the end of **2025** (2001-2025) using the
+  EIA-923 2025 Final release and updated streamflow/release observations
+- Includes all v1.4.1 bug fixes and methodological cleanups:
   - Removed the legacy 0.25 single-month fraction cap during smoothing
-    (enforcing only the physical nameplate capacity limit) to better
-    preserve seasonal hydrologic patterns
-  - Switched post-2020 ResOpsUS plants (106 plants whose ResOpsUS
-    records end in 2020) to fall back to HUC4 USGS gauge flows for
-    2021-2024 instead of repeating static imputed climatology
-  - Fixed the scaling-overwrite bug in script 3 where scaled monthly
-    generation values were overwritten after the smoothing loop
-  - Fixed stale EIA imputation cache handling and used `coalesce()` so
-    newly added EHA plants cannot have observed EIA values overwritten
-    with `NA`
-  - Clamped negative gauge flows to 0, deduplicated multi-timestamp NWD
-    daily records, and applied the Q90 spill cap to total plant outflow
-    gauges
-  - Fixed `1a` all-`NA` monthly sum-to-zero bug (2022-2024), multi-row
-    `HY` plant summation across all years, and HILARRI `NA` parsing in
-    `2a`/`2b`
-  - Added deterministic random seeds for `missRanger` imputation,
-    date-coverage cache validation, and automated QA assertions in
-    script 4
-  - Repository hygiene: committed `renv.lock`, fixed
-    `data/USGS_00060_HUC4.csv` path casing, tracked
-    `data/gauge-inputs/flow_to_EIA_crosswalk.csv`, and removed stale
-    `readme.txt`
+    (enforcing only the physical nameplate capacity limit)
+  - Post-2020 ResOpsUS plants fall back to HUC4 USGS gauge flows for
+    2021-2025 instead of repeating static imputed climatology
+  - Fixed scaling-overwrite bug, stale EIA imputation cache, negative
+    gauge flows, NWD duplicate timestamps, Q90 spill cap on total plant
+    outflow, 2022-2025 all-`NA` sum-to-zero bug, and HILARRI `NA`
+    parsing
+  - Migrated USGS retrieval to the modern
+    `dataRetrieval::read_waterdata_daily()` OGC API (replacing legacy
+    NWIS endpoints slated for retirement in Feb 2027)
+  - Added deterministic `missRanger` seeds, date-coverage cache
+    validation, and automated QA assertions
 
 See the [History](#history) section below for the details about the
 older versions.
@@ -233,7 +231,7 @@ The steps for reproducing the dataset from scratch are detailed below.
     directory:
     - [ResOpsUS](https://doi.org/10.5281/zenodo.5367383) \[2\]
     - [EIA-923](https://www.eia.gov/electricity/data/eia923/) \[3\] (all
-      spreadsheets 2001 - 2024)
+      spreadsheets 2001 - 2025)
     - [HILARRI
       v3](https://hydrosource.ornl.gov/data/datasets/hilarri-v3/) \[4\]
     - [Existing Hydropower Assets (EHA)
@@ -249,7 +247,7 @@ renv::restore()
     dataset:
 
 - `1a_process_eia_spreadsheets.R` -- Process EIA-923 data releases
-  (2001-2024), extract hydropower net generation, output clean data as
+  (2001-2025), extract hydropower net generation, output clean data as
   .csv
 - `1b_download_gauge_flow.R` -- Download daily streamflow and reservoir
   release data from multiple sources (USGS, CDEC, RISE, CDSS, PNH, MBH,
@@ -272,7 +270,7 @@ renv::restore()
 The following external datasets must be downloaded and placed in the
 `data/` directory before running the pipeline:
 
-- **EIA-923** (2001-2024)
+- **EIA-923** (2001-2025)
   - Annual and monthly generation data from EIA Form 923 (and earlier
     Form 906/920). Download all annual zip files and extract into
     subdirectories.
@@ -351,6 +349,9 @@ Since then the dataset and codebase has been updated and maintained by
 Cameron Bracken with additions by Daniel Broman. The versions and their
 features are detailed in the table below.
 
+- **1.5.0** (Dec 2026) -- 2001-2025. Final release extending through
+  2025 using EIA-923 2025 Final data, migrated to USGS Water Data OGC
+  API (`read_waterdata_daily()`), includes all v1.4.1 bug fixes.
 - **1.4.1** (Dec 2026) -- 2001-2024. Bug fix release: removed 0.25
   monthly fraction cap, added post-2020 ResOpsUS-to-HUC4 fallback, fixed
   scaling overwrite, stale EIA cache, negative gauge flows, NWD
@@ -490,9 +491,9 @@ https://doi.org/10.1038/s41597-022-01748-x
 
 and
 
-Bracken, C., Broman, D. & Voisin, N. (2026). RectifHyd v1.4.1: Monthly
+Bracken, C., Broman, D. & Voisin, N. (2026). RectifHyd v1.5.0: Monthly
 hydropower generation estimates for 1,500 hydroelectric power plants in
-the United States (2001-2024)
+the United States (2001-2025)
 [DataHub](https://data.pnl.gov/group/478/nodes/dataset/38450).
 
 ## Authors
@@ -519,7 +520,7 @@ Sci Data 12, 875 (2025). https://doi.org/10.1038/s41597-025-05097-3
 
 \[4\] U.S. Energy Information Administration. EIA-923/906/920. \[Data
 set\]. EIA. https://www.eia.gov/electricity/data/eia923/ (all
-spreadsheets 2001 - 2024)
+spreadsheets 2001 - 2025)
 
 \[5\] Carly H. Hansen, Paul G. Matson, Bryan B. Bozeman and Sean Turner.
 2024. Hydropower Infrastructure -- LAkes, Reservoirs, and RIvers

@@ -50,6 +50,8 @@
 #   v1.4.1 - CB, Dec 2026
 #               - deduplicate raw daily flows before join (fixes NWD duplicate dates)
 #               - clamp negative flows to 0, add deterministic seed, check cache date coverage
+#   v1.5.0 - CB, Dec 2026
+#               - extended through 2025 for final release
 # ==============================================================================
 library(conflicted)
 conflicted::conflicts_prefer(dplyr::filter)
@@ -67,7 +69,7 @@ options(
 # GLOBAL SETTINGS
 # %% start and end dates for data retrieval (in YYYY-MM-DD format)
 date_start <- "2001-01-01"
-date_end <- "2024-12-31"
+date_end <- "2025-12-31"
 seed <- 42
 # %% output directory
 dir_data <- "data/flow/"
