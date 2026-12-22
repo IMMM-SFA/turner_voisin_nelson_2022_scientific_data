@@ -1,4 +1,4 @@
-HUC4,USGS_ID,Type,CH_MW,n_plants,gap_in_record,Notes,OG_gage
+huc4,usgs_id,type,nameplate_mw,n_plants,gap_in_record,notes,og_gage
 0101,01017000,Inland,2.3,2,No,NA,NA
 0102,01034500,Inland,177.496,21,No,NA,NA
 0103,01049265,Coastal,251.855,24,No,NA,NA
