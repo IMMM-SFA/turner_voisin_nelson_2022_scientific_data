@@ -1,5 +1,11 @@
-# sys files
+# OS files
 .DS_Store
+._*
+.Trashes
+.Spotlight-V100
+.fseventsd
+Thumbs.db
+./~* # office junk
 # -----------------
 # ---- PYTHON -----
 # -----------------
@@ -142,11 +148,10 @@ src/hector-api
 logs/*.*
 *.log
 # OS-specific files
-.DS_Store
-.Trashes
 *.swp
 # Xcode build directories, schemes, and interface state
 *.lock
+!renv.lock
 *.xccheckout
 *~.nib
 build/
@@ -167,9 +172,8 @@ libs/
 *.kdev4
 *.sdf
 *.suo
-# Output
-output/output*
 # R
+.Renviron
 .Rhistory
 R/batchrunner/*.pdf
 R/batchrunner/*.csv
@@ -186,3 +190,31 @@ inst/shinyApp/temp.ini
 inst/shinyApp/test.ini
 packrat/lib*/
 turner_voisin_nelson_2022_scientific_data.Rproj
+
+# rendered md files from qmd, some may be force committed
+*.md
+
+# misc dotfiles
+.*
+
+# data and output dirs 
+data/*
+!data/USGS_00060_HUC4.csv
+!data/gauge-inputs/
+data/gauge-inputs/*
+!data/gauge-inputs/flow_to_EIA_crosswalk.csv
+old/*
+output/*
+!output/RectifHyd_v1.4.1.parquet
+previous_versions/*
+
+# scratch and temporary files
+Rplots.pdf
+*.zip
+check.py
+diagnostic_missing_recommended_mwh.R
+rectifhyd_v*.csv
+
+# env files which contain api keys
+.Renviron
+.env*
