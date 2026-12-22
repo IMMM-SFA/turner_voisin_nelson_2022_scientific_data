@@ -40,7 +40,7 @@
 #   v1.4.0 - CB - Jan 2026 update extending through 2024
 #   v1.4.1 - CB - Dec 2026 bug fixes (HILARRI NA parsing, HUC4 padding, partial-period
 #                 release fallback for post-2020 ResOpsUS, safe month join, local cache)
-#   v1.5.0 - CB - Dec 2026 final release extending through 2025
+#   v1.5.0 - CB - Dec 2026 release extending through 2025
 #
 # Data Sources:
 #   - USGS NWIS: https://waterdata.usgs.gov/nwis

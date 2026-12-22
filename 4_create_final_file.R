@@ -44,7 +44,7 @@
 #               - Add more diagnostic plots
 #   v1.4.1 - CB - Dec 2026 bug fix release (2001-2024)
 #               - Fix annual sum check, state comparison plot filter, add QA assertions
-#   v1.5.0 - CB - Dec 2026 final release extending through 2025
+#   v1.5.0 - CB - Dec 2026 release extending through 2025
 # ==============================================================================
 
 # %% Libraries

@@ -51,7 +51,7 @@
 #               - deduplicate raw daily flows before join (fixes NWD duplicate dates)
 #               - clamp negative flows to 0, add deterministic seed, check cache date coverage
 #   v1.5.0 - CB, Dec 2026
-#               - extended through 2025 for final release
+#               - extended through 2025 for v1.5.0 release
 # ==============================================================================
 library(conflicted)
 conflicted::conflicts_prefer(dplyr::filter)

@@ -30,7 +30,7 @@
 #   v1.3.0 - CB - May 2024 update through 2022 (2023 EIA data was incomplete, not used)
 #   v1.4.0 - CB - Jan 2026 update with EIA data through 2024
 #   v1.4.1 - CB - Dec 2026 bug fixes (all-NA sum-to-zero, dot parsing, multi-row HY, open upper year bounds)
-#   v1.5.0 - CB - Dec 2026 final release extending through 2025 using EIA-923 2025 Final data
+#   v1.5.0 - CB - Dec 2026 release extending through 2025 using EIA-923 2025 Final data
 #
 # Data Sources:
 #   - EIA-923: https://www.eia.gov/electricity/data/eia923/

@@ -33,13 +33,6 @@
 
 # RectifHyd v1.5.0 – Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States
 
-> **Final release notice:** Version 1.5.0 (2001-2025) is expected to be
-> the final release of RectifHyd. Future US hydropower generation
-> disaggregation development is moving to **BARD** (Bayesian
-> Annual-to-Monthly/Weekly Regional Disaggregation), which addresses
-> structural limitations in RectifHyd’s flow-proxy smoothing and
-> flat-profile fallback behavior.
-
 ## Overview
 
 This dataset provides a consistent set of monthly hydropower generation
@@ -341,9 +334,10 @@ Since then the dataset and codebase has been updated and maintained by
 Cameron Bracken with additions by Daniel Broman. The versions and their
 features are detailed in the table below.
 
-- **1.5.0** (Dec 2026) – 2001-2025. Final release extending through 2025
-  using EIA-923 2025 Final data, migrated to USGS Water Data OGC API
-  (`read_waterdata_daily()`), includes all v1.4.1 bug fixes.
+- **1.5.0** (Dec 2026) – 2001-2025. Extended through 2025 using EIA-923
+  2025 Final data, migrated to USGS Water Data OGC API
+  (`read_waterdata_daily()`), includes compressed Parquet output and all
+  v1.4.1 bug fixes.
 - **1.4.1** (Dec 2026) – 2001-2024. Bug fix release: removed 0.25
   monthly fraction cap, added post-2020 ResOpsUS-to-HUC4 fallback, fixed
   scaling overwrite, stale EIA cache, negative gauge flows, NWD

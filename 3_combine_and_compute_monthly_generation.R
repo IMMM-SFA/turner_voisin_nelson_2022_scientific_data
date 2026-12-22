@@ -50,7 +50,7 @@
 #               - Fall back to HUC4 fractions for uncovered release years (post-2020 ResOpsUS)
 #               - Validate EIA imputation cache and use coalesce() to prevent NA overwrites
 #               - Add deterministic seed for missRanger()
-#   v1.5.0 - CB - Dec 2026 final release extending through 2025
+#   v1.5.0 - CB - Dec 2026 release extending through 2025
 # ==============================================================================
 
 # %% Libraries and options

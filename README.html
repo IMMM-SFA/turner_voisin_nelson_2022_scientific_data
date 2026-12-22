@@ -2390,9 +2390,6 @@ vertical-align: -.125em;
 
 <section id="rectifhyd-v1.5.0-monthly-hydropower-generation-estimates-for-1500-hydroelectric-power-plants-in-the-united-states" class="level1">
 <h1>RectifHyd v1.5.0 – Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States</h1>
-<blockquote class="blockquote">
-<p><strong>Final release notice:</strong> Version 1.5.0 (2001-2025) is expected to be the final release of RectifHyd. Future US hydropower generation disaggregation development is moving to <strong>BARD</strong> (Bayesian Annual-to-Monthly/Weekly Regional Disaggregation), which addresses structural limitations in RectifHyd’s flow-proxy smoothing and flat-profile fallback behavior.</p>
-</blockquote>
 <section id="overview" class="level2">
 <h2 class="anchored" data-anchor-id="overview">Overview</h2>
 <p>This dataset provides a consistent set of monthly hydropower generation for the US that reflects the local hydrologic cycle. The US Energy Information Administration (EIA) publishes monthly and annual generation data at most hydroelectric generation facilities as part of the EIA form 923. When monthly data is not reported, the agency uses a statistical method for disaggregating annual generation data to monthly. This approach does not represent the seasonal hydrologic cycle well enough for hydropower modeling or energy system studies. The RectifHyd dataset was developed to address this issue, it uses measurements of streamflow and reservoir outflows to disaggregate annual generation to monthly from 2001 through the end of 2025 for about 1500 plants in the US.</p>
@@ -2579,7 +2576,7 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="history">History</h2>
 <p>The original RectifHyd disaggregation procedure was conceived by Nathalie Voisin and implemented by Sean Turner (now at ORNL) around 2022 at PNNL and a journal paper [1] detailing the 1.0.0 release, the methodology, validation and dataset structure was published in 2023. Since then the dataset and codebase has been updated and maintained by Cameron Bracken with additions by Daniel Broman. The versions and their features are detailed in the table below.</p>
 <ul>
-<li><strong>1.5.0</strong> (Dec 2026) – 2001-2025. Final release extending through 2025 using EIA-923 2025 Final data, migrated to USGS Water Data OGC API (<code>read_waterdata_daily()</code>), includes all v1.4.1 bug fixes.</li>
+<li><strong>1.5.0</strong> (Dec 2026) – 2001-2025. Extended through 2025 using EIA-923 2025 Final data, migrated to USGS Water Data OGC API (<code>read_waterdata_daily()</code>), includes compressed Parquet output and all v1.4.1 bug fixes.</li>
 <li><strong>1.4.1</strong> (Dec 2026) – 2001-2024. Bug fix release: removed 0.25 monthly fraction cap, added post-2020 ResOpsUS-to-HUC4 fallback, fixed scaling overwrite, stale EIA cache, negative gauge flows, NWD duplicate timestamps, and 2022-2024 all-NA sum-to-zero bug.</li>
 <li><strong><a href="https://data.pnl.gov/group/478/nodes/dataset/38450">1.4.0</a></strong> (Jan 2026) – 2001-2024. Proxies: turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow. Extended to 2024, lowercase column names, code cleanup.</li>
 <li><strong><a href="https://zenodo.org/records/11584567">1.3.0</a></strong> (Jun 2024) – 2001-2022. Proxies: turbine release, total outflow, representative gage data, ResOps, HUC4 gage flow. Expanded sources of proxy flow data and improved handling of missing and bad data.</li>
