@@ -28,7 +28,7 @@
   - [License](#license)
   - [Citation](#citation)
   - [Authors](#authors)
-  - [Corresponding authors](#corresponding-authors)
+  - [Corresponding author](#corresponding-author)
   - [References](#references)
 
 # RectifHyd v1.5.0 – Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States
@@ -73,17 +73,19 @@ older versions.
 
 ## Direct data download
 
+All RectifHyd releases are hosted on [Zenodo](https://doi.org/10.5281/zenodo.6607824) (concept DOI resolving to the latest version). The compressed Parquet file is also tracked directly in this repository (`output/RectifHyd_v1.5.0.parquet`).
+
 In R:
 
 ``` r
-readr::read_csv("https://data.pnl.gov/group/478/nodes/data-upload/38451") #or read.csv
+arrow::read_parquet("output/RectifHyd_v1.5.0.parquet")
 ```
 
 In Python:
 
 ``` python
 import pandas as pd
-pd.read_csv("https://data.pnl.gov/group/478/nodes/data-upload/38451")
+pd.read_parquet("output/RectifHyd_v1.5.0.parquet")
 ```
 
 ## Using the data
@@ -334,18 +336,17 @@ Since then the dataset and codebase has been updated and maintained by
 Cameron Bracken with additions by Daniel Broman. The versions and their
 features are detailed in the table below.
 
-- **1.5.0** (Dec 2026) – 2001-2025. Extended through 2025 using EIA-923
+- **[1.5.0](https://doi.org/10.5281/zenodo.6607824)** (Dec 2026) – 2001-2025. Extended through 2025 using EIA-923
   2025 Final data, migrated to USGS Water Data OGC API
   (`read_waterdata_daily()`), includes compressed Parquet output and all
   v1.4.1 bug fixes.
-- **1.4.1** (Dec 2026) – 2001-2024. Bug fix release: removed 0.25
+- **[1.4.1](https://doi.org/10.5281/zenodo.6607824)** (Dec 2026) – 2001-2024. Bug fix release: removed 0.25
   monthly fraction cap, added post-2020 ResOpsUS-to-HUC4 fallback, fixed
   scaling overwrite, stale EIA cache, negative gauge flows, NWD
   duplicate timestamps, and 2022-2024 all-NA sum-to-zero bug.
-- **[1.4.0](https://data.pnl.gov/group/478/nodes/dataset/38450)**
-  (Jan 2026) – 2001-2024. Proxies: turbine release, total outflow,
-  representative gage data, ResOps, HUC4 gage flow. Extended to 2024,
-  lowercase column names, code cleanup.
+- **1.4.0** (Jan 2026) – 2001-2024. Proxies: turbine release, total
+  outflow, representative gage data, ResOps, HUC4 gage flow. Extended to
+  2024, lowercase column names, code cleanup.
 - **[1.3.0](https://zenodo.org/records/11584567)** (Jun 2024) –
   2001-2022. Proxies: turbine release, total outflow, representative
   gage data, ResOps, HUC4 gage flow. Expanded sources of proxy flow data
@@ -367,8 +368,7 @@ features are detailed in the table below.
 
 For questions about the datasets please feel free to contact us:
 
-Version 1.1 through 1.4 - cameron.bracken@pnnl.gov,
-nathalie.voisin@pnnl.gov
+Version 1.1 through 1.5 - cameron.bracken@pnnl.gov
 
 Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
 
@@ -376,7 +376,7 @@ Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
 
 ### Datasets produced by this project
 
-- [B1-data v1.4](https://data.pnl.gov/group/478/nodes/dataset/38594) –
+- [B1-data](https://doi.org/10.5281/zenodo.8212660) –
   An extension of RectifHyd that adds weekly disaggregation and
   hydropower operational constraints (p_min, p_max, ADOR). Intended for
   use in grid models (PCMs/CEMs). B1-data uses RectifHyd as its primary
@@ -432,9 +432,6 @@ Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
 
 ### Tools and software
 
-- [Grid Hydro](https://data.pnl.gov/group/478/nodes/project/37909) –
-  PNNL’s home for hydrology and hydropower related resources, including
-  data, code, software packages, models, reports and journal articles.
 - [PUDL](https://catalyst.coop/pudl/) – Public Utility Data Liberation
   project, providing cleaned and standardized EIA data as Parquet files.
 - [hydrofixr](https://github.com/pnnl/hydrofixr) – R package for
@@ -478,16 +475,16 @@ and
 
 Bracken, C., Broman, D. & Voisin, N. (2026). RectifHyd v1.5.0: Monthly
 hydropower generation estimates for 1,500 hydroelectric power plants in
-the United States (2001-2025)
-[DataHub](https://data.pnl.gov/group/478/nodes/dataset/38450).
+the United States (2001-2025) [Data set]. Zenodo.
+https://doi.org/10.5281/zenodo.6607824
 
 ## Authors
 
 Cameron Bracken (PNNL), Daniel Broman (PNNL), Nathalie Voisin (PNNL)
 
-## Corresponding authors
+## Corresponding author
 
-cameron.bracken@pnnl.gov, nathalie.voisin@pnnl.gov
+cameron.bracken@pnnl.gov
 
 ## References
 
