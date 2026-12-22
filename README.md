@@ -71,6 +71,8 @@ and reservoir outflows to disaggregate annual generation to monthly from
 
 - Extended the dataset through the end of **2025** (2001-2025) using the
   EIA-923 2025 Final release and updated streamflow/release observations
+- Included compressed Parquet release `output/RectifHyd_v1.5.0.parquet`
+  directly in the repository for easier replication
 - Includes all v1.4.1 bug fixes and methodological cleanups:
   - Removed the legacy 0.25 single-month fraction cap during smoothing
     (enforcing only the physical nameplate capacity limit)
@@ -106,7 +108,9 @@ pd.read_csv("https://data.pnl.gov/group/478/nodes/data-upload/38451")
 
 ## Using the data
 
-The dataset is in tabular csv format with the following columns:
+The dataset is available in tabular CSV and compressed Parquet
+(`output/RectifHyd_v1.5.0.parquet`, tracked in this repository) formats
+with the following columns:
 
 - `eia_id`: Plant ID used by the Energy Information Administration. Note
   that some hydropower plants have multiple eia_ids for reporting
@@ -263,7 +267,7 @@ renv::restore()
   annual to monthly generation, apply QA/QC smoothing and scaling
 - `4_create_final_file.R` -- Merge disaggregated generation with EIA
   metadata, apply recommendation logic, produce the final versioned
-  RectifHyd CSV
+  RectifHyd CSV and Parquet files
 
 ## Required input data
 
@@ -330,6 +334,7 @@ R dependencies are managed with `renv`. After cloning, run
 packages include:
 
 - `tidyverse` -- Data manipulation and visualization
+- `arrow` -- Reading and writing Parquet files
 - `readxl` -- Reading EIA Excel spreadsheets
 - `dataRetrieval` -- USGS NWIS streamflow data retrieval
 - `cder` -- California CDEC data retrieval

@@ -2401,6 +2401,7 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="new-in-version-v1.5.0">New in version v1.5.0</h2>
 <ul>
 <li>Extended the dataset through the end of <strong>2025</strong> (2001-2025) using the EIA-923 2025 Final release and updated streamflow/release observations</li>
+<li>Included compressed Parquet release <code>output/RectifHyd_v1.5.0.parquet</code> directly in the repository for easier replication</li>
 <li>Includes all v1.4.1 bug fixes and methodological cleanups:
 <ul>
 <li>Removed the legacy 0.25 single-month fraction cap during smoothing (enforcing only the physical nameplate capacity limit)</li>
@@ -2422,7 +2423,7 @@ vertical-align: -.125em;
 </section>
 <section id="using-the-data" class="level2">
 <h2 class="anchored" data-anchor-id="using-the-data">Using the data</h2>
-<p>The dataset is in tabular csv format with the following columns:</p>
+<p>The dataset is available in tabular CSV and compressed Parquet (<code>output/RectifHyd_v1.5.0.parquet</code>, tracked in this repository) formats with the following columns:</p>
 <ul>
 <li><code>eia_id</code>: Plant ID used by the Energy Information Administration. Note that some hydropower plants have multiple eia_ids for reporting purposes, eg. Hoover Dam.</li>
 <li><code>eha_ptid</code>: Plant ID from ORNL Existing Hydropower Assets (EHA) database.</li>
@@ -2508,7 +2509,7 @@ vertical-align: -.125em;
 <li><code>2a_disaggregate_using_release.R</code> – Compute monthly fractions using reservoir releases from ResOpsUS and gauge-based turbine/total outflow data (~180 plants)</li>
 <li><code>2b_disaggregate_using_usgs.R</code> – Compute monthly disaggregation fractions using HUC4 representative downstream USGS gauge flows (remaining ~1,300 plants)</li>
 <li><code>3_combine_and_compute_monthly_generation.R</code> – Combine release-based and HUC4-based disaggregation fractions, perform disaggregation of annual to monthly generation, apply QA/QC smoothing and scaling</li>
-<li><code>4_create_final_file.R</code> – Merge disaggregated generation with EIA metadata, apply recommendation logic, produce the final versioned RectifHyd CSV</li>
+<li><code>4_create_final_file.R</code> – Merge disaggregated generation with EIA metadata, apply recommendation logic, produce the final versioned RectifHyd CSV and Parquet files</li>
 </ul>
 </section>
 <section id="required-input-data" class="level2">
@@ -2564,6 +2565,7 @@ vertical-align: -.125em;
 <p>R dependencies are managed with <code>renv</code>. After cloning, run <code>renv::restore()</code> to install all packages at their locked versions. Key packages include:</p>
 <ul>
 <li><code>tidyverse</code> – Data manipulation and visualization</li>
+<li><code>arrow</code> – Reading and writing Parquet files</li>
 <li><code>readxl</code> – Reading EIA Excel spreadsheets</li>
 <li><code>dataRetrieval</code> – USGS NWIS streamflow data retrieval</li>
 <li><code>cder</code> – California CDEC data retrieval</li>

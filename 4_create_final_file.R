@@ -11,7 +11,8 @@
 #   - RectifHyd_Q90_Spill_smoothed_yyyy.csv (from script 3)
 #
 # Outputs:
-#   - output/RectifHyd_v1.x.csv - final versioned dataset
+#   - output/RectifHyd_v1.x.csv - final versioned dataset (CSV)
+#   - output/RectifHyd_v1.x.parquet - final versioned dataset (Parquet, zstd)
 #   - plots/rectifhyd_diag.pdf - diagnostic plots comparing to previous versions
 #
 # Output Columns:
@@ -50,6 +51,7 @@
 library(conflicted)
 conflicted::conflicts_prefer(dplyr::filter)
 library(tidyverse)
+library(arrow)
 library(glue)
 s <- glue::glue
 library(paletteer)
@@ -69,6 +71,7 @@ end_year <- 2025
 # %% File paths and settings
 prelim_input_file <- s("output/RectifHyd_Q90_Spill_smoothed_update_{end_year}.csv")
 final_output_file <- s("output/RectifHyd_{rf_version}.csv")
+final_parquet_file <- s("output/RectifHyd_{rf_version}.parquet")
 
 # Files for version comparison (adjust paths as needed)
 past_versions <- c(
@@ -96,8 +99,10 @@ rectifhyd <-
 # %% Write output
 rectifhyd |>
   write_csv(final_output_file)
+rectifhyd |>
+  write_parquet(final_parquet_file, compression = "zstd")
 
-message("Wrote final RectifHyd file: ", final_output_file)
+message("Wrote final RectifHyd files: ", final_output_file, " and ", final_parquet_file)
 
 # %% Automated QA assertions on current version
 n_dupes <- rectifhyd |> count(eia_id, year, month) |> filter(n > 1) |> nrow()
