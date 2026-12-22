@@ -1,56 +1,43 @@
----
-toc-title: Table of contents
----
 
-- [RectifHyd v1.5.0 -- Monthly hydropower generation estimates for 1,500
+
+- [RectifHyd v1.5.0 – Monthly hydropower generation estimates for 1,500
   hydroelectric power plants in the United
-  States](#rectifhyd-v1.5.0-monthly-hydropower-generation-estimates-for-1500-hydroelectric-power-plants-in-the-united-states){#toc-rectifhyd-v1.5.0-monthly-hydropower-generation-estimates-for-1500-hydroelectric-power-plants-in-the-united-states}
-  - [Overview](#overview){#toc-overview}
-  - [New in version
-    v1.5.0](#new-in-version-v1.5.0){#toc-new-in-version-v1.5.0}
-  - [Direct data
-    download](#direct-data-download){#toc-direct-data-download}
-  - [Using the data](#using-the-data){#toc-using-the-data}
-  - [Methodology](#methodology){#toc-methodology}
-    - [Disaggregation
-      approach](#disaggregation-approach){#toc-disaggregation-approach}
-    - [Flow proxy
-      priority](#flow-proxy-priority){#toc-flow-proxy-priority}
-    - [QA/QC](#qaqc){#toc-qaqc}
-  - [Reproduce
-    RectifHyd](#reproduce-rectifhyd){#toc-reproduce-rectifhyd}
-  - [Required input
-    data](#required-input-data){#toc-required-input-data}
-    - [Data downloaded at
-      runtime](#data-downloaded-at-runtime){#toc-data-downloaded-at-runtime}
-  - [R package
-    dependencies](#r-package-dependencies){#toc-r-package-dependencies}
-  - [History](#history){#toc-history}
-  - [Contacts](#contacts){#toc-contacts}
-  - [Related datasets and
-    resources](#related-datasets-and-resources){#toc-related-datasets-and-resources}
+  States](#rectifhyd-v150--monthly-hydropower-generation-estimates-for-1500-hydroelectric-power-plants-in-the-united-states)
+  - [Overview](#overview)
+  - [New in version v1.5.0](#new-in-version-v150)
+  - [Direct data download](#direct-data-download)
+  - [Using the data](#using-the-data)
+  - [Methodology](#methodology)
+    - [Disaggregation approach](#disaggregation-approach)
+    - [Flow proxy priority](#flow-proxy-priority)
+    - [QA/QC](#qaqc)
+  - [Reproduce RectifHyd](#reproduce-rectifhyd)
+  - [Required input data](#required-input-data)
+    - [Data downloaded at runtime](#data-downloaded-at-runtime)
+  - [R package dependencies](#r-package-dependencies)
+  - [History](#history)
+  - [Contacts](#contacts)
+  - [Related datasets and resources](#related-datasets-and-resources)
     - [Datasets produced by this
-      project](#datasets-produced-by-this-project){#toc-datasets-produced-by-this-project}
+      project](#datasets-produced-by-this-project)
     - [Alternative and complementary hydropower
-      datasets](#alternative-and-complementary-hydropower-datasets){#toc-alternative-and-complementary-hydropower-datasets}
-    - [Streamflow data
-      sources](#streamflow-data-sources){#toc-streamflow-data-sources}
-    - [Tools and software](#tools-and-software){#toc-tools-and-software}
-    - [Publications](#publications){#toc-publications}
-  - [License](#license){#toc-license}
-  - [Citation](#citation){#toc-citation}
-  - [Authors](#authors){#toc-authors}
-  - [Corresponding
-    authors](#corresponding-authors){#toc-corresponding-authors}
-  - [References](#references){#toc-references}
+      datasets](#alternative-and-complementary-hydropower-datasets)
+    - [Streamflow data sources](#streamflow-data-sources)
+    - [Tools and software](#tools-and-software)
+    - [Publications](#publications)
+  - [License](#license)
+  - [Citation](#citation)
+  - [Authors](#authors)
+  - [Corresponding authors](#corresponding-authors)
+  - [References](#references)
 
-# RectifHyd v1.5.0 -- Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States
+# RectifHyd v1.5.0 – Monthly hydropower generation estimates for 1,500 hydroelectric power plants in the United States
 
 > **Final release notice:** Version 1.5.0 (2001-2025) is expected to be
 > the final release of RectifHyd. Future US hydropower generation
 > disaggregation development is moving to **BARD** (Bayesian
 > Annual-to-Monthly/Weekly Regional Disaggregation), which addresses
-> structural limitations in RectifHyd's flow-proxy smoothing and
+> structural limitations in RectifHyd’s flow-proxy smoothing and
 > flat-profile fallback behavior.
 
 ## Overview
@@ -134,16 +121,16 @@ with the following columns:
   to be erroneous during the QA/QC process. Imputation of monthly EIA
   generation values was introduced in version 1.3.
 - `eia_obs_freq`: Denotes the observation frequency noted in EIA-923
-  data, "A"=Annual, "M"=Monthly, "NA"=Missing information, "AM" or
-  "AM/A"=Mixed Annual and Monthly for different reported data.
+  data, “A”=Annual, “M”=Monthly, “NA”=Missing information, “AM” or
+  “AM/A”=Mixed Annual and Monthly for different reported data.
 - `rectifhyd_fraction`: Updated disaggregation fraction for annual to
   monthly generation.
-- `rectifhyd_mwh`: "RectifHyd" monthly net energy estimate.
+- `rectifhyd_mwh`: “RectifHyd” monthly net energy estimate.
 - `rectifhyd_method`: Denotes data used to disaggregate annual
   generation (e.g., total_plant_outflow, turbine_release, huc4_flow).
 - `smoothed`: Flag indicating that monthly disaggregation fractions for
   the year were smoothed during the QA/QC process. Smoothing is applied
-  if any monthly generation exceeds 105% of the plant's nameplate
+  if any monthly generation exceeds 105% of the plant’s nameplate
   capacity.
 - `scaled`: Flag indicating that monthly generation was scaled during
   the QA/QC process. Scaling is applied only when smoothing is not
@@ -155,7 +142,7 @@ with the following columns:
   monthly data instead of RectifHyd in the case that reliable monthly
   generation data is available.
 - `recommended_data`: The recommended data source to use, either
-  "rectifhyd" or "eia" for specific plant/year.
+  “rectifhyd” or “eia” for specific plant/year.
 - `n_hours`: Number of hours in the month.
 - `recommended_mwh`: The recommended monthly generation value based on
   the recommended_data column.
@@ -165,7 +152,7 @@ with the following columns:
 ### Disaggregation approach
 
 The core idea behind RectifHyd is that annual EIA-923 generation totals
-are reliable, but the EIA's statistical disaggregation to monthly
+are reliable, but the EIA’s statistical disaggregation to monthly
 resolution does not reflect the seasonal hydrologic cycle. By using
 observed streamflow or reservoir releases as a proxy for temporal
 generation patterns, we can produce monthly values that honor both the
@@ -186,22 +173,22 @@ For each plant-year the disaggregation works as follows:
 Not all plants have the same quality of flow data available. The
 following sources are used in order of preference:
 
-1.  **Turbine release** -- Direct measurement of water passing through
+1.  **Turbine release** – Direct measurement of water passing through
     turbines at the dam, providing the best possible proxy for
     generation. Sourced from USGS NWIS, CDEC, RISE, NWD, CDSS, PNH, or
     MBH.
-2.  **Total plant outflow** -- Measurement of total outflow (turbine +
+2.  **Total plant outflow** – Measurement of total outflow (turbine +
     spill) at the dam. Capped at the 90th percentile to reduce the
     influence of spill events. Sourced from USGS NWIS, ResOpsUS, NWD, or
     CDEC.
-3.  **Representative basin gauge** -- USGS stream gauge downstream of
-    the dam or in the same basin, reflecting similar seasonal patterns.
+3.  **Representative basin gauge** – USGS stream gauge downstream of the
+    dam or in the same basin, reflecting similar seasonal patterns.
     Identified manually via the `flow_to_EIA_crosswalk.csv` mapping.
-4.  **ResOpsUS reservoir release** -- Modeled/observed reservoir outflow
-    from the ResOpsUS dataset (2001-2020). Linked via HILARRI's mapping
+4.  **ResOpsUS reservoir release** – Modeled/observed reservoir outflow
+    from the ResOpsUS dataset (2001-2020). Linked via HILARRI’s mapping
     of EHA plant IDs to GRanD reservoir IDs. For 2021 onward, plants
     without gauge proxies fall back to HUC4 watershed flow.
-5.  **HUC4 watershed flow** -- Monthly mean discharge from a
+5.  **HUC4 watershed flow** – Monthly mean discharge from a
     representative USGS gauge for the 4-digit Hydrologic Unit Code
     (HUC4) containing the plant. This is the weakest proxy, as it
     assumes all plants in a watershed follow similar seasonal patterns.
@@ -210,7 +197,7 @@ following sources are used in order of preference:
 
 Several quality control steps are applied after disaggregation:
 
-- **Smoothing**: If any monthly generation exceeds 105% of the plant's
+- **Smoothing**: If any monthly generation exceeds 105% of the plant’s
   nameplate capacity, cyclic loess smoothing is applied to the monthly
   fractions (up to 50 iterations)
 - **Scaling**: If smoothing alone is insufficient, monthly generation is
@@ -250,22 +237,22 @@ renv::restore()
 4.  Run the following R scripts in the main directory to re-create this
     dataset:
 
-- `1a_process_eia_spreadsheets.R` -- Process EIA-923 data releases
+- `1a_process_eia_spreadsheets.R` – Process EIA-923 data releases
   (2001-2025), extract hydropower net generation, output clean data as
   .csv
-- `1b_download_gauge_flow.R` -- Download daily streamflow and reservoir
+- `1b_download_gauge_flow.R` – Download daily streamflow and reservoir
   release data from multiple sources (USGS, CDEC, RISE, CDSS, PNH, MBH,
   NWD, ResOpsUS). Flow data is cached locally.
-- `2a_disaggregate_using_release.R` -- Compute monthly fractions using
+- `2a_disaggregate_using_release.R` – Compute monthly fractions using
   reservoir releases from ResOpsUS and gauge-based turbine/total outflow
-  data (\~180 plants)
-- `2b_disaggregate_using_usgs.R` -- Compute monthly disaggregation
+  data (~180 plants)
+- `2b_disaggregate_using_usgs.R` – Compute monthly disaggregation
   fractions using HUC4 representative downstream USGS gauge flows
-  (remaining \~1,300 plants)
-- `3_combine_and_compute_monthly_generation.R` -- Combine release-based
+  (remaining ~1,300 plants)
+- `3_combine_and_compute_monthly_generation.R` – Combine release-based
   and HUC4-based disaggregation fractions, perform disaggregation of
   annual to monthly generation, apply QA/QC smoothing and scaling
-- `4_create_final_file.R` -- Merge disaggregated generation with EIA
+- `4_create_final_file.R` – Merge disaggregated generation with EIA
   metadata, apply recommendation logic, produce the final versioned
   RectifHyd CSV and Parquet files
 
@@ -281,8 +268,8 @@ The following external datasets must be downloaded and placed in the
   - Location: `data/EIA-923/`
   - Download: [EIA-923](https://www.eia.gov/electricity/data/eia923/)
 - **ResOpsUS** (v2.0)
-  - Observed reservoir operations (storage, inflow, outflow) for \~700
-    US reservoirs. Used as a proxy for reservoir release.
+  - Observed reservoir operations (storage, inflow, outflow) for ~700 US
+    reservoirs. Used as a proxy for reservoir release.
   - Location: `data/ResOpsUS/time_series_all/`
   - Download: [Zenodo](https://doi.org/10.5281/zenodo.5893641)
 - **HILARRI** (v3)
@@ -301,10 +288,10 @@ The following external datasets must be downloaded and placed in the
 Additionally, the following files are included in the repository under
 `data/gauge-inputs/`:
 
-- `flow_to_EIA_crosswalk.csv` -- Maps each EIA plant ID to its preferred
+- `flow_to_EIA_crosswalk.csv` – Maps each EIA plant ID to its preferred
   streamflow gauge station(s) and data source(s). This crosswalk was
   manually curated.
-- `USGS_00060_HUC4.csv` -- Maps HUC4 watershed codes to representative
+- `USGS_00060_HUC4.csv` – Maps HUC4 watershed codes to representative
   USGS stream gauges.
 
 ### Data downloaded at runtime
@@ -312,19 +299,19 @@ Additionally, the following files are included in the repository under
 The following data is downloaded automatically by scripts 1b and 2b (and
 cached locally for subsequent runs):
 
-- **USGS NWIS** -- Daily mean discharge at \~250 stream gauges
+- **USGS NWIS** – Daily mean discharge at ~250 stream gauges
   (`dataRetrieval` R package)
-- **California CDEC** -- Daily reservoir release/flow for California
-  dams (`cder` R package)
-- **Reclamation RISE** -- Daily flow data from Bureau of Reclamation
+- **California CDEC** – Daily reservoir release/flow for California dams
+  (`cder` R package)
+- **Reclamation RISE** – Daily flow data from Bureau of Reclamation
   facilities (RISE REST API)
-- **Colorado CDSS** -- Daily streamflow from Colorado's Decision Support
+- **Colorado CDSS** – Daily streamflow from Colorado’s Decision Support
   Systems (CDSS REST API)
-- **Reclamation PNH** -- Daily flow from Pacific Northwest Hydromet,
+- **Reclamation PNH** – Daily flow from Pacific Northwest Hydromet,
   Columbia Basin (Hydromet web service)
-- **Reclamation MBH** -- Daily flow from Missouri Basin Hydromet
+- **Reclamation MBH** – Daily flow from Missouri Basin Hydromet
   (Hydromet web service)
-- **USACE NWD** -- Daily flow/release from Army Corps Northwestern
+- **USACE NWD** – Daily flow/release from Army Corps Northwestern
   Division dams (NWD Dataquery web service)
 
 ## R package dependencies
@@ -333,16 +320,16 @@ R dependencies are managed with `renv`. After cloning, run
 `renv::restore()` to install all packages at their locked versions. Key
 packages include:
 
-- `tidyverse` -- Data manipulation and visualization
-- `arrow` -- Reading and writing Parquet files
-- `readxl` -- Reading EIA Excel spreadsheets
-- `dataRetrieval` -- USGS NWIS streamflow data retrieval
-- `cder` -- California CDEC data retrieval
-- `missRanger` -- Random forest imputation for missing streamflow values
-- `starfit` -- Seasonal reservoir operations (used for ResOpsUS
-  reservoir ID lookups)
-- `janitor` -- Column name cleaning
-- `renv` -- Reproducible R package management
+- `tidyverse` – Data manipulation and visualization
+- `arrow` – Reading and writing Parquet files
+- `readxl` – Reading EIA Excel spreadsheets
+- `dataRetrieval` – USGS NWIS streamflow data retrieval
+- `cder` – California CDEC data retrieval
+- `missRanger` – Random forest imputation for missing streamflow values
+- `starfit` – Seasonal reservoir operations (used for ResOpsUS reservoir
+  ID lookups)
+- `janitor` – Column name cleaning
+- `renv` – Reproducible R package management
 
 ## History
 
@@ -354,30 +341,30 @@ Since then the dataset and codebase has been updated and maintained by
 Cameron Bracken with additions by Daniel Broman. The versions and their
 features are detailed in the table below.
 
-- **1.5.0** (Dec 2026) -- 2001-2025. Final release extending through
-  2025 using EIA-923 2025 Final data, migrated to USGS Water Data OGC
-  API (`read_waterdata_daily()`), includes all v1.4.1 bug fixes.
-- **1.4.1** (Dec 2026) -- 2001-2024. Bug fix release: removed 0.25
+- **1.5.0** (Dec 2026) – 2001-2025. Final release extending through 2025
+  using EIA-923 2025 Final data, migrated to USGS Water Data OGC API
+  (`read_waterdata_daily()`), includes all v1.4.1 bug fixes.
+- **1.4.1** (Dec 2026) – 2001-2024. Bug fix release: removed 0.25
   monthly fraction cap, added post-2020 ResOpsUS-to-HUC4 fallback, fixed
   scaling overwrite, stale EIA cache, negative gauge flows, NWD
   duplicate timestamps, and 2022-2024 all-NA sum-to-zero bug.
 - **[1.4.0](https://data.pnl.gov/group/478/nodes/dataset/38450)**
-  (Jan 2026) -- 2001-2024. Proxies: turbine release, total outflow,
+  (Jan 2026) – 2001-2024. Proxies: turbine release, total outflow,
   representative gage data, ResOps, HUC4 gage flow. Extended to 2024,
   lowercase column names, code cleanup.
-- **[1.3.0](https://zenodo.org/records/11584567)** (Jun 2024) --
+- **[1.3.0](https://zenodo.org/records/11584567)** (Jun 2024) –
   2001-2022. Proxies: turbine release, total outflow, representative
   gage data, ResOps, HUC4 gage flow. Expanded sources of proxy flow data
   and improved handling of missing and bad data.
-- **[1.2.1](https://zenodo.org/records/10011017)** (Oct 2023) --
+- **[1.2.1](https://zenodo.org/records/10011017)** (Oct 2023) –
   2001-2022. Proxies: ResOps, HUC4 gage flow. Bug fix release.
-- **[1.2.0](https://zenodo.org/records/8422075)** (Oct 2023) --
+- **[1.2.0](https://zenodo.org/records/8422075)** (Oct 2023) –
   2001-2022. Proxies: ResOps, HUC4 gage flow. Extended dataset to 2022.
-- **1.1.0** -- 2001-2020. Proxies: ResOps, HUC4 gage flow. Not publicly
+- **1.1.0** – 2001-2020. Proxies: ResOps, HUC4 gage flow. Not publicly
   released.
-- **[1.0.1](https://zenodo.org/records/6975363)** (Aug 2022) --
+- **[1.0.1](https://zenodo.org/records/6975363)** (Aug 2022) –
   2001-2020. Proxies: ResOps, HUC4 gage flow. Bug fix release.
-- **[1.0.0](https://zenodo.org/records/6607825)** (Jun 2022) --
+- **[1.0.0](https://zenodo.org/records/6607825)** (Jun 2022) –
   2001-2020. Proxies: ResOps, HUC4 gage flow. Initial release.
 
 ![](plots/data_source_comparison.png)
@@ -395,7 +382,7 @@ Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
 
 ### Datasets produced by this project
 
-- [B1-data v1.4](https://data.pnl.gov/group/478/nodes/dataset/38594) --
+- [B1-data v1.4](https://data.pnl.gov/group/478/nodes/dataset/38594) –
   An extension of RectifHyd that adds weekly disaggregation and
   hydropower operational constraints (p_min, p_max, ADOR). Intended for
   use in grid models (PCMs/CEMs). B1-data uses RectifHyd as its primary
@@ -405,59 +392,58 @@ Version 1.0, 1.0.1 - sean.turner@ornl.gov, nathalie.voisin@pnnl.gov
 
 - [RectifHydPlus
   v1.1](https://hydrosource.ornl.gov/data/datasets/rectifhydplus_v1-1/)
-  -- An alternative monthly hydropower generation dataset created by
-  Sean Turner at ORNL. Covers \~593 plants with nameplate capacity \>10
-  MW from 1980-2019 using additional data sources including DayFlow
+  – An alternative monthly hydropower generation dataset created by Sean
+  Turner at ORNL. Covers ~593 plants with nameplate capacity \>10 MW
+  from 1980-2019 using additional data sources including DayFlow
   simulated streamflow, ISTARF reservoir simulation, and direct EIA
   spreadsheet reading. See [Turner
   2025](https://www.nature.com/articles/s41597-025-05323-y).
 - [ORNL Existing Hydropower Assets
   (EHA)](https://hydrosource.ornl.gov/data/datasets/eha-capacity-factor-plant-database-2005-2024/)
-  -- Database of \~2,300 US hydropower plants with nameplate capacity,
+  – Database of ~2,300 US hydropower plants with nameplate capacity,
   operating mode, location, and capacity factors.
-- [HILARRI v3](https://hydrosource.ornl.gov/data/datasets/hilarri-v3/)
-  -- Hydropower Infrastructure - LAkes, Reservoirs, and Rivers database
+- [HILARRI v3](https://hydrosource.ornl.gov/data/datasets/hilarri-v3/) –
+  Hydropower Infrastructure - LAkes, Reservoirs, and Rivers database
   linking hydropower plants to dams, reservoirs, and river reaches.
   Provides GRanD IDs, NHDPlus COMIDs, and HUC codes.
-- [ResOpsUS](https://doi.org/10.5281/zenodo.5367383) -- Observed
-  reservoir operations (storage, inflow, outflow) for \~700 major US
+- [ResOpsUS](https://doi.org/10.5281/zenodo.5367383) – Observed
+  reservoir operations (storage, inflow, outflow) for ~700 major US
   reservoirs (Steyaert et al. 2021). Time series largely cover
   1930-2020.
 
 ### Streamflow data sources
 
-- [USGS NWIS](https://waterdata.usgs.gov/nwis) -- Daily and
-  instantaneous streamflow at thousands of gauges nationwide. Accessed
-  via the `dataRetrieval` R package.
-- [California CDEC](https://cdec.water.ca.gov/) -- California Data
+- [USGS NWIS](https://waterdata.usgs.gov/nwis) – Daily and instantaneous
+  streamflow at thousands of gauges nationwide. Accessed via the
+  `dataRetrieval` R package.
+- [California CDEC](https://cdec.water.ca.gov/) – California Data
   Exchange Center providing reservoir and streamflow data. Accessed via
   the `cder` R package.
-- [Reclamation RISE](https://data.usbr.gov/rise/api) -- Bureau of
-  Reclamation's Information Sharing Environment. Provides daily
+- [Reclamation RISE](https://data.usbr.gov/rise/api) – Bureau of
+  Reclamation’s Information Sharing Environment. Provides daily
   flow/release data at Reclamation facilities.
-- [Colorado CDSS](https://dwr.state.co.us/tools/statetype) -- Colorado's
+- [Colorado CDSS](https://dwr.state.co.us/tools/statetype) – Colorado’s
   Decision Support Systems providing streamflow and diversion data
   across the state.
 - [Reclamation Pacific Northwest
-  Hydromet](https://www.usbr.gov/pn/hydromet/) -- Daily hydromet data
-  for Columbia Basin facilities (Reclamation's Pacific Northwest
-  Region).
+  Hydromet](https://www.usbr.gov/pn/hydromet/) – Daily hydromet data for
+  Columbia Basin facilities (Reclamation’s Pacific Northwest Region).
 - [Reclamation Missouri Basin
-  Hydromet](https://www.usbr.gov/gp/hydromet/) -- Daily hydromet data
-  for Missouri Basin facilities (Reclamation's Great Plains Region).
+  Hydromet](https://www.usbr.gov/gp/hydromet/) – Daily hydromet data for
+  Missouri Basin facilities (Reclamation’s Great Plains Region).
 - [USACE NWD
   Dataquery](https://www.nwd-wc.usace.army.mil/dd/common/dataquery/www/)
-  -- Army Corps of Engineers Northwestern Division near-real-time and
+  – Army Corps of Engineers Northwestern Division near-real-time and
   historical data for Columbia Basin dams.
 
 ### Tools and software
 
-- [Grid Hydro](https://data.pnl.gov/group/478/nodes/project/37909) --
-  PNNL's home for hydrology and hydropower related resources, including
+- [Grid Hydro](https://data.pnl.gov/group/478/nodes/project/37909) –
+  PNNL’s home for hydrology and hydropower related resources, including
   data, code, software packages, models, reports and journal articles.
-- [PUDL](https://catalyst.coop/pudl/) -- Public Utility Data Liberation
+- [PUDL](https://catalyst.coop/pudl/) – Public Utility Data Liberation
   project, providing cleaned and standardized EIA data as Parquet files.
-- [hydrofixr](https://github.com/pnnl/hydrofixr) -- R package for
+- [hydrofixr](https://github.com/pnnl/hydrofixr) – R package for
   retrieving and processing USACE hydropower dam data (used in earlier
   B1-data versions; replaced by direct NWD API calls in v1.4).
 
@@ -528,7 +514,7 @@ set\]. EIA. https://www.eia.gov/electricity/data/eia923/ (all
 spreadsheets 2001 - 2025)
 
 \[5\] Carly H. Hansen, Paul G. Matson, Bryan B. Bozeman and Sean Turner.
-2024. Hydropower Infrastructure -- LAkes, Reservoirs, and RIvers
+2024. Hydropower Infrastructure – LAkes, Reservoirs, and RIvers
 (HILARRI), Version 3. HydroSource. Oak Ridge National Laboratory, Oak
 Ridge, Tennessee, USA. DOI: 10.21951/HILARRI/2474802
 
