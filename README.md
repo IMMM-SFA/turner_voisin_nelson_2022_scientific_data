@@ -83,6 +83,9 @@ and reservoir outflows to disaggregate annual generation to monthly from
   - Added deterministic random seeds for `missRanger` imputation,
     date-coverage cache validation, and automated QA assertions in
     script 4
+  - Included compressed Parquet release
+    `output/RectifHyd_v1.4.1.parquet` directly in the repository for
+    easier replication
   - Repository hygiene: committed `renv.lock`, fixed
     `data/USGS_00060_HUC4.csv` path casing, tracked
     `data/gauge-inputs/flow_to_EIA_crosswalk.csv`, and removed stale
@@ -108,7 +111,9 @@ pd.read_csv("https://data.pnl.gov/group/478/nodes/data-upload/38451")
 
 ## Using the data
 
-The dataset is in tabular csv format with the following columns:
+The dataset is available in tabular CSV and compressed Parquet
+(`output/RectifHyd_v1.4.1.parquet`, tracked in this repository) formats
+with the following columns:
 
 - `eia_id`: Plant ID used by the Energy Information Administration. Note
   that some hydropower plants have multiple eia_ids for reporting
@@ -265,7 +270,7 @@ renv::restore()
   annual to monthly generation, apply QA/QC smoothing and scaling
 - `4_create_final_file.R` -- Merge disaggregated generation with EIA
   metadata, apply recommendation logic, produce the final versioned
-  RectifHyd CSV
+  RectifHyd CSV and Parquet files
 
 ## Required input data
 
@@ -332,6 +337,7 @@ R dependencies are managed with `renv`. After cloning, run
 packages include:
 
 - `tidyverse` -- Data manipulation and visualization
+- `arrow` -- Reading and writing Parquet files
 - `readxl` -- Reading EIA Excel spreadsheets
 - `dataRetrieval` -- USGS NWIS streamflow data retrieval
 - `cder` -- California CDEC data retrieval

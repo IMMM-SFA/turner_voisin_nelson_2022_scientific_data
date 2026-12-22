@@ -205,6 +205,7 @@ data/gauge-inputs/*
 !data/gauge-inputs/flow_to_EIA_crosswalk.csv
 old/*
 output/*
+!output/RectifHyd_v1.4.1.parquet
 previous_versions/*
 
 # scratch and temporary files
